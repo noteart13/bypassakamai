@@ -1,0 +1,26 @@
+{
+  "source_url": "https://www.domain.com.au/18-spoonbill-avenue-woronora-heights-nsw-2233-2020616144",
+  "fetched_at": "2026-05-15T16:40:45.301801+00:00",
+  "http_status": 403,
+  "final_url": "https://www.domain.com.au/18-spoonbill-avenue-woronora-heights-nsw-2233-2020616144",
+  "content_type": "text/html",
+  "access_denied": true,
+  "title": "Access Denied",
+  "h1": "Access Denied",
+  "canonical_url": null,
+  "meta": {},
+  "structured_data": [],
+  "text_preview": "Access Denied Access Denied You don't have permission to access \"http://www.domain.com.au/18-spoonbill-avenue-woronora-heights-nsw-2233-2020616144\" on this server. Reference #18.bf114576.1778863248.118db763 https://errors.edgesuite.net/18.bf114576.1778863248.118db763",
+  "property_summary": {
+    "address": "Access Denied",
+    "street_address": null,
+    "suburb": null,
+    "state": null,
+    "postcode": null,
+    "title": "Access Denied",
+    "description": null,
+    "canonical_url": null,
+    "image": null,
+    "listing_id": "2020616144"
+  }
+}
