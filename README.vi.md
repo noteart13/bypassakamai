@@ -34,53 +34,38 @@ flowchart TD
     A((Bắt đầu)) --> B{"--resume ?"}
     B -->|Không| C1["Phân tích trạng thái + chế độ\nXây dựng danh sách mục tiêu"]
     B -->|Có| C2["Tải checkpoint\n+ tập URL đã thu thập"]
-    C1 & C2 --> D["Khởi tạo QdrantSink"]
-    D --> G
+    C1 & C2 --> D["Khởi tạo QdrantSink\n(trừ khi --dry-run)"]
+    D --> E["Tạo cặp chế độ/mục tiêu"]
+    E --> F{"Còn chế độ?"}
+    F -->|Không| ZF((Hoàn thành))
+    F -->|Có| G{"Còn mục tiêu\ntrong chế độ này?"}
+    G -->|Không| F
 
-    subgraph MODES ["🔁 Lặp qua từng chế độ"]
-        subgraph TARGETS ["🔁 Lặp qua từng mục tiêu"]
-            G{"Checkpoint:\nbỏ qua mục tiêu này?"}
-            H["Tạo URL & Tải trang 1\nSeleniumBase UC"]
-            I{"Phát hiện chặn truy cập?\n— trang 1 —"}
-            K{"Xử lý chặn truy cập\nhandle_access_challenge()"}
-            L["Trích xuất tổng số trang\n+ tổng số kết quả"]
-            M{"Trang bắt đầu > tổng trang?"}
-
-            G -->|Không| H
-            G -->|Có| G
-            H --> I
-            I -->|Không| L
-            I -->|Có| K
-            K -->|Bỏ qua mục tiêu| G
-            L --> M
-            M -->|Có| G
-
-            subgraph PAGES ["🔁 Lặp từ trang bắt đầu đến trang cuối"]
-                O["Tải trang tiếp theo\n(nếu trang > 1)"]
-                P{"Phát hiện chặn truy cập?\n— trang N —"}
-                Q{"Xử lý chặn truy cập\nhandle_access_challenge()"}
-                R["Trích xuất danh sách bất động sản"]
-                S["Lưu bất động sản\nJSONL + Qdrant"]
-                T["Lưu checkpoint"]
-                U{"Đạt giới hạn\nbản ghi?"}
-                V["Nghỉ giữa trang"]
-
-                O --> P
-                P -->|Không| R
-                P -->|Có| Q
-                R --> S --> T --> U
-                U -->|Không| V --> O
-            end
-
-            M -->|Không| O
-            Q -->|Ngắt vòng lặp trang| G
-        end
-    end
-
+    G -->|Có| H{"Mục tiêu đã hoàn thành\ntrong checkpoint?"}
+    H -->|Có| G
+    H -->|Không| I["Tạo URL & Tải trang 1\nSeleniumBase UC"]
+    I --> J{"Phát hiện\nchặn truy cập?"}
+    J -->|Có| K{"Xử lý chặn truy cập?"}
+    J -->|Không| L["Trích xuất tổng số trang\n+ tổng số kết quả"]
+    K -->|Bỏ qua mục tiêu| G
     K -->|Vượt ngưỡng| ZA((Dừng))
+    L --> M{"Trang bắt đầu > tổng trang?"}
+    M -->|Có| G
+    M -->|Không| N{"Còn trang?"}
+
+    N -->|Không| G
+    N -->|Có| O["Tạo URL & Tải trang\nSeleniumBase UC"]
+    O --> P{"Phát hiện\nchặn truy cập?"}
+    P -->|Có| Q{"Xử lý chặn truy cập?"}
+    P -->|Không| R["Trích xuất danh sách bất động sản"]
+    Q -->|Ngắt vòng lặp trang| G
     Q -->|Vượt ngưỡng| ZA
+    R --> S["Lưu bất động sản\nJSONL + Qdrant"]
+    S --> T["Lưu checkpoint"]
+    T --> U{"Đạt giới hạn\nbản ghi?"}
     U -->|Có| ZF((Hoàn thành))
-    MODES -.->​|Hết chế độ| ZF
+    U -->|Không| V["Nghỉ giữa trang"]
+    V --> N
 
     style A fill:#90EE90
     style ZA fill:#FF9999

@@ -34,53 +34,38 @@ flowchart TD
     A((Start)) --> B{"--resume ?"}
     B -->|No| C1["Parse states + modes\nBuild search targets"]
     B -->|Yes| C2["Load checkpoint\n+ seen URLs"]
-    C1 & C2 --> D["Initialise QdrantSink"]
-    D --> G
+    C1 & C2 --> D["Initialise QdrantSink\n(unless --dry-run)"]
+    D --> E["Build mode/target pairs"]
+    E --> F{"More modes?"}
+    F -->|No| ZF((Finish))
+    F -->|Yes| G{"More targets\nfor this mode?"}
+    G -->|No| F
 
-    subgraph MODES ["🔁 For each mode"]
-        subgraph TARGETS ["🔁 For each target"]
-            G{"Checkpoint:\nskip this target?"}
-            H["Build & Fetch Page 1\nSeleniumBase UC"]
-            I{"Access challenge?\n— page 1 —"}
-            K{"handle_access_challenge()"}
-            L["Extract total_pages\n+ total_results"]
-            M{"start_page > total_pages?"}
-
-            G -->|No| H
-            G -->|Yes| G
-            H --> I
-            I -->|No| L
-            I -->|Yes| K
-            K -->|Skip target| G
-            L --> M
-            M -->|Yes| G
-
-            subgraph PAGES ["🔁 For page = start_page to total_pages"]
-                O["Fetch page\n(if page > 1)"]
-                P{"Access challenge?\n— page N —"}
-                Q{"handle_access_challenge()"}
-                R["Extract properties"]
-                S["Save properties\nJSONL + Qdrant"]
-                T["Save checkpoint"]
-                U{"Limit reached?"}
-                V["Delay"]
-
-                O --> P
-                P -->|No| R
-                P -->|Yes| Q
-                R --> S --> T --> U
-                U -->|No| V --> O
-            end
-
-            M -->|No| O
-            Q -->|Break pages| G
-        end
-    end
-
+    G -->|Yes| H{"Target completed\nby checkpoint?"}
+    H -->|Yes| G
+    H -->|No| I["Build & Fetch Page 1\nSeleniumBase UC"]
+    I --> J{"Access challenge?"}
+    J -->|Yes| K{"Handle challenge?"}
+    J -->|No| L["Extract total_pages\n+ total_results"]
+    K -->|Skip target| G
     K -->|Max reached| ZA((Abort))
+    L --> M{"start_page > total_pages?"}
+    M -->|Yes| G
+    M -->|No| N{"More pages?"}
+
+    N -->|No| G
+    N -->|Yes| O["Build & Fetch page\nSeleniumBase UC"]
+    O --> P{"Access challenge?"}
+    P -->|Yes| Q{"Handle challenge?"}
+    P -->|No| R["Extract properties"]
+    Q -->|Break pages| G
     Q -->|Max reached| ZA
+    R --> S["Save properties\nJSONL + Qdrant"]
+    S --> T["Save checkpoint"]
+    T --> U{"Limit reached?"}
     U -->|Yes| ZF((Finish))
-    MODES -.->|End modes| ZF
+    U -->|No| V["Delay"]
+    V --> N
 
     style A fill:#90EE90
     style ZA fill:#FF9999
