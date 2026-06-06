@@ -31,10 +31,10 @@ The system consists of **two independent pipelines**, each with its own processi
 
 ```mermaid
 flowchart TD
-    A((Start)) --> B{"--resume ?"}
-    B -->|No| C1["Parse states + modes\nBuild search targets"]
+    A((Start)) --> B{"Resume mode ?"}
+    B -->|No| C1["Build crawl targets\n from states & modes"]
     B -->|Yes| C2["Load checkpoint\n+ seen URLs"]
-    C1 & C2 --> D["Initialise QdrantSink\n(unless --dry-run)"]
+    C1 & C2 --> D["Initialize storage JSONL stamp & Qdrant"]
     D --> E["Build mode/target pairs"]
     E --> F{"More modes?"}
     F -->|No| ZF((Finish))
