@@ -34,46 +34,57 @@ flowchart TD
     A((Bắt đầu)) --> B{"--resume ?"}
     B -->|Không| C1["Phân tích trạng thái + chế độ\nXây dựng danh sách mục tiêu"]
     B -->|Có| C2["Tải checkpoint\n+ tập URL đã thu thập"]
-    C1 --> D
-    C2 --> D
+    C1 & C2 --> D["Khởi tạo QdrantSink"]
+    D --> G
 
-    D["Khởi tạo QdrantSink"] --> E["Lặp qua từng chế độ"]
-    E --> F["Lặp qua từng mục tiêu"]
+    subgraph MODES ["🔁 Lặp qua từng chế độ"]
+        subgraph TARGETS ["🔁 Lặp qua từng mục tiêu"]
+            G{"Checkpoint:\nbỏ qua mục tiêu này?"}
+            H["Tạo URL & Tải trang 1\nSeleniumBase UC"]
+            I{"Phát hiện chặn truy cập?\n— trang 1 —"}
+            K{"Xử lý chặn truy cập\nhandle_access_challenge()"}
+            L["Trích xuất tổng số trang\n+ tổng số kết quả"]
+            M{"Trang bắt đầu > tổng trang?"}
 
-    F --> G{"Checkpoint cho phép\nbỏ qua mục tiêu này?"}
-    G -->|Có| F
-    G -->|Không| H["Tạo URL & Tải trang 1\nSeleniumBase UC"]
+            G -->|Không| H
+            G -->|Có| G
+            H --> I
+            I -->|Không| L
+            I -->|Có| K
+            K -->|Bỏ qua mục tiêu| G
+            L --> M
+            M -->|Có| G
 
-    H --> I{"Phát hiện\nchặn truy cập?"}
-    I -->|Có| K{"Xử lý chặn truy cập\nhandle_access_challenge()"}
-    K -->|Bỏ qua mục tiêu| F
-    K -->|Vượt ngưỡng| Z((Dừng))
-    I -->|Không| L["Trích xuất tổng số trang\n+ tổng số kết quả"]
+            subgraph PAGES ["🔁 Lặp từ trang bắt đầu đến trang cuối"]
+                O["Tải trang tiếp theo\n(nếu trang > 1)"]
+                P{"Phát hiện chặn truy cập?\n— trang N —"}
+                Q{"Xử lý chặn truy cập\nhandle_access_challenge()"}
+                R["Trích xuất danh sách bất động sản"]
+                S["Lưu bất động sản\nJSONL + Qdrant"]
+                T["Lưu checkpoint"]
+                U{"Đạt giới hạn\nbản ghi?"}
+                V["Nghỉ giữa trang"]
 
-    L --> M{"Trang bắt đầu > tổng trang?"}
-    M -->|Có| F
-    M -->|Không| N["Lặp từ trang bắt đầu đến trang cuối"]
+                O --> P
+                P -->|Không| R
+                P -->|Có| Q
+                R --> S --> T --> U
+                U -->|Không| V --> O
+            end
 
-    N --> O["Tải trang tiếp theo\n(nếu trang > 1)"]
-    O --> P{"Phát hiện\nchặn truy cập?"}
-    P -->|Có| Q{"Xử lý chặn truy cập\nhandle_access_challenge()"}
-    Q -->|Ngắt vòng lặp trang| F
-    Q -->|Vượt ngưỡng| Z
-    P -->|Không| R["Trích xuất danh sách bất động sản"]
+            M -->|Không| O
+            Q -->|Ngắt vòng lặp trang| G
+        end
+    end
 
-    R --> S["Lưu bất động sản\nJSONL + Qdrant"]
-    S --> T["Lưu checkpoint"]
-    T --> U{"Đạt giới hạn\nbản ghi?"}
-    U -->|Có| Z
-    U -->|Không| V["Nghỉ giữa trang"]
-    V --> N
-
-    N -.->|Hết trang| F
-    F -.->|Hết mục tiêu| E
-    E -.->|Hết chế độ| Z((Hoàn thành))
+    K -->|Vượt ngưỡng| ZA((Dừng))
+    Q -->|Vượt ngưỡng| ZA
+    U -->|Có| ZF((Hoàn thành))
+    MODES -.->​|Hết chế độ| ZF
 
     style A fill:#90EE90
-    style Z fill:#FF9999
+    style ZA fill:#FF9999
+    style ZF fill:#FF9999
 ```
 
 ### Pipeline 2 – Tải HTML thô từ Qdrant (`qdrant_to_raw_html_selenium.py`)

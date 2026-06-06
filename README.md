@@ -34,46 +34,57 @@ flowchart TD
     A((Start)) --> B{"--resume ?"}
     B -->|No| C1["Parse states + modes\nBuild search targets"]
     B -->|Yes| C2["Load checkpoint\n+ seen URLs"]
-    C1 --> D
-    C2 --> D
+    C1 & C2 --> D["Initialise QdrantSink"]
+    D --> G
 
-    D["Initialise QdrantSink"] --> E["For each listing mode"]
-    E --> F["For each target"]
+    subgraph MODES ["🔁 For each mode"]
+        subgraph TARGETS ["🔁 For each target"]
+            G{"Checkpoint:\nskip this target?"}
+            H["Build & Fetch Page 1\nSeleniumBase UC"]
+            I{"Access challenge?\n— page 1 —"}
+            K{"handle_access_challenge()"}
+            L["Extract total_pages\n+ total_results"]
+            M{"start_page > total_pages?"}
 
-    F --> G{"Checkpoint:\nskip this target?"}
-    G -->|Yes| F
-    G -->|No| H["Build URL & Fetch page 1\nSeleniumBase UC"]
+            G -->|No| H
+            G -->|Yes| G
+            H --> I
+            I -->|No| L
+            I -->|Yes| K
+            K -->|Skip target| G
+            L --> M
+            M -->|Yes| G
 
-    H --> I{"Access\nchallenge?"}
-    I -->|Yes| K{"handle_access_challenge()"}
-    K -->|Skip target| F
-    K -->|Threshold reached| Z((Abort))
-    I -->|No| L["Extract total pages\n+ total results"]
+            subgraph PAGES ["🔁 For page = start_page to total_pages"]
+                O["Fetch page\n(if page > 1)"]
+                P{"Access challenge?\n— page N —"}
+                Q{"handle_access_challenge()"}
+                R["Extract properties"]
+                S["Save properties\nJSONL + Qdrant"]
+                T["Save checkpoint"]
+                U{"Limit reached?"}
+                V["Delay"]
 
-    L --> M{"start_page > total_pages?"}
-    M -->|Yes| F
-    M -->|No| N["For page = start_page to total_pages"]
+                O --> P
+                P -->|No| R
+                P -->|Yes| Q
+                R --> S --> T --> U
+                U -->|No| V --> O
+            end
 
-    N --> O["Fetch next page\n(if page > 1)"]
-    O --> P{"Access\nchallenge?"}
-    P -->|Yes| Q{"handle_access_challenge()"}
-    Q -->|Break page loop| F
-    Q -->|Threshold reached| Z
-    P -->|No| R["Extract property listings"]
+            M -->|No| O
+            Q -->|Break pages| G
+        end
+    end
 
-    R --> S["Save properties\nJSONL + Qdrant"]
-    S --> T["Save checkpoint"]
-    T --> U{"Record limit\nreached?"}
-    U -->|Yes| Z
-    U -->|No| V["Delay between pages"]
-    V --> N
-
-    N -.->|End pages| F
-    F -.->|End targets| E
-    E -.->|End modes| Z((Finish))
+    K -->|Max reached| ZA((Abort))
+    Q -->|Max reached| ZA
+    U -->|Yes| ZF((Finish))
+    MODES -.->|End modes| ZF
 
     style A fill:#90EE90
-    style Z fill:#FF9999
+    style ZA fill:#FF9999
+    style ZF fill:#FF9999
 ```
 
 ### Pipeline 2 – Raw HTML Downloader (`qdrant_to_raw_html_selenium.py`)
