@@ -1,0 +1,15 @@
+.git
+.venv
+.vscode
+.zhanlu
+__pycache__
+*.pyc
+downloaded_files
+mykeys
+qdrant_raw_html_by_address
+realestate_debug_html
+realestate_debug_html_buckets
+*.jsonl
+*.snapshot
+domain_listing_raw.html
+domain_listing.json

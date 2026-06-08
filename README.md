@@ -2,7 +2,7 @@
 
 > 🌐 **Language / Ngôn ngữ:** [Tiếng Việt](./README.vi.md) | **English**
 
-Collect property addresses and URLs from **realestate.com.au** and **domain.com.au**, bypassing Akamai bot protection using **SeleniumBase UC mode**, and storing results in **Qdrant** (vector database) and local JSONL files.
+Collect property addresses and URLs from **realestate.com.au**, using **SeleniumBase UC mode**, and storing results in **Qdrant** (vector database) and local JSONL files.
 
 ---
 
@@ -15,7 +15,6 @@ Collect property addresses and URLs from **realestate.com.au** and **domain.com.
 - [Usage Guide](#usage-guide)
   - [Step 1 – Collect Property Addresses (realestate.com.au)](#step-1--collect-property-addresses-realestatecomar)
   - [Step 2 – Download Raw HTML from Qdrant](#step-2--download-raw-html-from-qdrant)
-  - [Step 3 – Collect domain.com.au Listings](#step-3--collect-domaincomau-listings)
 - [Output Structure](#output-structure)
 - [CLI Reference](#cli-reference)
 - [Features](#features)
@@ -126,9 +125,6 @@ flowchart TD
 | [`real_estate_property_addresses_selenium.py`](./real_estate_property_addresses_selenium.py) | Main pipeline: crawls realestate.com.au search pages and writes property URL + address records to JSONL and Qdrant |
 | [`qdrant_to_raw_html_selenium.py`](./qdrant_to_raw_html_selenium.py) | Reads listing URLs from Qdrant, fetches each page with Selenium, and saves raw HTML alongside a `manifest.csv` |
 | [`property_scrapers/realestate_addresses.py`](./property_scrapers/realestate_addresses.py) | Core library: address extraction, access-challenge detection, `QdrantSink`, checkpoint I/O |
-| [`property_scrapers/domain_batch_selenium.py`](./property_scrapers/domain_batch_selenium.py) | Batch-fetches domain.com.au listings from a URL list |
-| [`property_scrapers/domain_collect_urls.py`](./property_scrapers/domain_collect_urls.py) | Collects listing URLs from domain.com.au search result pages |
-| [`real_estate_property_addresses_scraperapi_selenium.py`](./real_estate_property_addresses_scraperapi_selenium.py) | Alternative variant using the Scrape.do proxy API instead of a local Selenium session |
 
 ---
 
@@ -160,6 +156,39 @@ cd BypassAkamai
 pip install seleniumbase qdrant-client beautifulsoup4 requests
 docker run -d -p 6333:6333 qdrant/qdrant
 ```
+
+### Docker Compose
+
+Docker Compose packages Python, Google Chrome, SeleniumBase, and Qdrant. Set `HOST_DATA_DIR` to choose where output is stored on the host; it is mounted as `/data` inside the app container.
+
+**Linux/macOS:**
+```bash
+HOST_DATA_DIR=/path/to/realestate-data docker compose run --rm app collect --modes buy sold --states queensland --resume
+```
+
+**Windows PowerShell:**
+```powershell
+$env:HOST_DATA_DIR="C:\realestate-data"
+docker compose run --rm app collect --modes buy sold --states queensland --resume
+```
+
+Main commands:
+
+```bash
+# Collect URL/address records into JSONL + Qdrant
+docker compose run --rm app collect --modes buy rent sold --states new-south-wales victoria --resume
+
+# Download raw HTML from Qdrant
+docker compose run --rm app download-html --modes buy --states new-south-wales --resume --keep-going
+
+# Export a Qdrant snapshot into /data
+docker compose run --rm app qdrant-snapshot
+
+# Restore a snapshot from /data into Qdrant
+docker compose run --rm app qdrant-restore /data/PropertyAddress.snapshot
+```
+
+The Docker wrapper automatically adds the internal Qdrant URL, collection, and `/data` output paths.
 
 ---
 
@@ -243,42 +272,17 @@ Output is saved at `qdrant_raw_html_by_address/<mode>/<state>/<address-slug>-<id
 
 ---
 
-### Step 3 – Collect domain.com.au Listings
-
-**Collect listing URLs from search pages:**
-```bash
-python -m property_scrapers.domain_collect_urls \
-  --state queensland \
-  --output queensland_urls.txt
-```
-
-**Fetch raw HTML for each listing:**
-```bash
-python batch_sb_bypass_domain.py \
-  --input queensland_urls.txt \
-  --output domain_listings_qld \
-  --headed \
-  --skip-existing
-```
-
----
-
 ## Output Structure
 
 ```
 BypassAkamai/
 ├── realestate_property_addresses.jsonl          # Collected records (JSONL)
-├── realestate_property_addresses_selenium_checkpoint.json
-├── realestate_debug_html/                       # Debug HTML snapshots (optional)
+├── realestate_bucket_checkpoint.json
+├── realestate_debug_html_buckets/               # Debug HTML snapshots (optional)
 │   └── buy/new-south-wales/list-1.html
 ├── qdrant_raw_html_by_address/                  # Raw listing HTML
 │   ├── manifest.csv
 │   └── sold/queensland/<address>-<id>.html
-└── domain_listings_qld/                         # domain.com.au listing HTML
-    ├── index.json
-    └── <slug>/
-        ├── domain_listing.json
-        └── domain_listing_raw.html
 ```
 
 **JSONL record schema (realestate.com.au):**
@@ -343,7 +347,7 @@ BypassAkamai/
 ## Features
 
 ### Akamai Bot Protection Bypass
-SeleniumBase runs in **Undetected Chrome (UC) mode**, emulating real browser fingerprints to pass through Akamai Bot Manager on realestate.com.au and domain.com.au.
+SeleniumBase runs in **Undetected Chrome (UC) mode**, emulating real browser fingerprints to pass through Akamai Bot Manager on realestate.com.au.
 
 ### Three-tier Address Extraction
 Addresses are resolved using three strategies in order of confidence:
@@ -365,7 +369,7 @@ The scraper automatically detects Akamai challenge fingerprints (`window.kpsdk`,
 ## Important Notes
 
 > [!WARNING]
-> This tooling is intended for **internal research and data collection only**. Crawling realestate.com.au and domain.com.au must comply with each platform's [Terms of Service](https://www.realestate.com.au/terms-of-use/). Do not use for unauthorised commercial purposes.
+> This tooling is intended for **internal research and data collection only**. Crawling realestate.com.au must comply with the platform's [Terms of Service](https://www.realestate.com.au/terms-of-use/). Do not use for unauthorised commercial purposes.
 
 > [!NOTE]
 > Akamai bypass effectiveness depends on Chrome version, machine configuration, and crawl pressure. Use a generous `--delay` (≥ 2 s) and `--skip-access-challenges` for stable long-running collection jobs.

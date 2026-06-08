@@ -2,7 +2,7 @@
 
 > 🌐 **Ngôn ngữ / Language:** **Tiếng Việt** | [English](./README.md)
 
-Thu thập địa chỉ và URL bất động sản từ **realestate.com.au** và **domain.com.au**, vượt qua các cơ chế bảo vệ Akamai bằng **SeleniumBase UC mode**, và lưu trữ dữ liệu vào **Qdrant** (vector database) cùng file JSONL cục bộ.
+Thu thập địa chỉ và URL bất động sản từ **realestate.com.au** bằng **SeleniumBase UC mode**, và lưu trữ dữ liệu vào **Qdrant** (vector database) cùng file JSONL cục bộ.
 
 ---
 
@@ -15,7 +15,6 @@ Thu thập địa chỉ và URL bất động sản từ **realestate.com.au** v
 - [Hướng dẫn sử dụng](#hướng-dẫn-sử-dụng)
   - [Bước 1 – Thu thập địa chỉ bất động sản (realestate.com.au)](#bước-1--thu-thập-địa-chỉ-bất-động-sản-realestatecomar)
   - [Bước 2 – Tải HTML thô từ danh sách Qdrant](#bước-2--tải-html-thô-từ-danh-sách-qdrant)
-  - [Bước 3 – Thu thập dữ liệu domain.com.au](#bước-3--thu-thập-dữ-liệu-domaincomau)
 - [Cấu trúc thư mục đầu ra](#cấu-trúc-thư-mục-đầu-ra)
 - [Tham số dòng lệnh](#tham-số-dòng-lệnh)
 - [Các tính năng nổi bật](#các-tính-năng-nổi-bật)
@@ -126,9 +125,6 @@ flowchart TD
 | [`real_estate_property_addresses_selenium.py`](./real_estate_property_addresses_selenium.py) | Pipeline chính: thu thập URL + địa chỉ bất động sản từ realestate.com.au và lưu vào JSONL + Qdrant |
 | [`qdrant_to_raw_html_selenium.py`](./qdrant_to_raw_html_selenium.py) | Đọc danh sách URL từ Qdrant, tải từng trang listing và lưu HTML thô kèm `manifest.csv` |
 | [`property_scrapers/realestate_addresses.py`](./property_scrapers/realestate_addresses.py) | Thư viện cốt lõi: trích xuất địa chỉ, phát hiện chặn truy cập, `QdrantSink`, xử lý checkpoint |
-| [`property_scrapers/domain_batch_selenium.py`](./property_scrapers/domain_batch_selenium.py) | Thu thập listing từ domain.com.au theo danh sách URL |
-| [`property_scrapers/domain_collect_urls.py`](./property_scrapers/domain_collect_urls.py) | Thu thập URL listing từ trang tìm kiếm domain.com.au |
-| [`real_estate_property_addresses_scraperapi_selenium.py`](./real_estate_property_addresses_scraperapi_selenium.py) | Phiên bản thay thế dùng Scrape.do API thay vì chạy Selenium trực tiếp |
 
 ---
 
@@ -159,6 +155,48 @@ git clone <repo-url>
 cd BypassAkamai
 pip install seleniumbase qdrant-client beautifulsoup4 requests
 docker run -d -p 6333:6333 qdrant/qdrant
+```
+
+### Chạy bằng Docker Compose
+
+Docker Compose đóng gói sẵn Python, Google Chrome, SeleniumBase và Qdrant. Người dùng chọn nơi lưu dữ liệu bằng biến `HOST_DATA_DIR`; thư mục này sẽ được mount vào `/data` trong container.
+
+**Linux/macOS:**
+```bash
+HOST_DATA_DIR=/path/to/realestate-data docker compose run --rm app collect --modes buy sold --states queensland --resume
+```
+
+**Windows PowerShell:**
+```powershell
+$env:HOST_DATA_DIR="C:\realestate-data"
+docker compose run --rm app collect --modes buy sold --states queensland --resume
+```
+
+Các command chính:
+
+```bash
+# Thu thập URL + địa chỉ, lưu JSONL + Qdrant
+docker compose run --rm app collect --modes buy rent sold --states new-south-wales victoria --resume
+
+# Tải HTML thô từ Qdrant
+docker compose run --rm app download-html --modes buy --states new-south-wales --resume --keep-going
+
+# Export snapshot Qdrant ra /data
+docker compose run --rm app qdrant-snapshot
+
+# Restore snapshot từ /data vào Qdrant
+docker compose run --rm app qdrant-restore /data/PropertyAddress.snapshot
+```
+
+Mặc định wrapper Docker tự thêm:
+
+```text
+--qdrant-url http://qdrant:6333
+--collection PropertyAddress
+--output /data/realestate_property_addresses.jsonl
+--checkpoint /data/realestate_bucket_checkpoint.json
+--debug-html-dir /data/realestate_debug_html_buckets
+--output-dir /data/qdrant_raw_html_by_address
 ```
 
 ---
@@ -243,42 +281,17 @@ Kết quả lưu tại `qdrant_raw_html_by_address/<mode>/<state>/<address-slug>
 
 ---
 
-### Bước 3 – Thu thập dữ liệu domain.com.au
-
-**Thu thập URL từ trang tìm kiếm:**
-```bash
-python -m property_scrapers.domain_collect_urls \
-  --state queensland \
-  --output queensland_urls.txt
-```
-
-**Tải HTML từng listing:**
-```bash
-python batch_sb_bypass_domain.py \
-  --input queensland_urls.txt \
-  --output domain_listings_qld \
-  --headed \
-  --skip-existing
-```
-
----
-
 ## Cấu trúc thư mục đầu ra
 
 ```
 BypassAkamai/
 ├── realestate_property_addresses.jsonl          # Dữ liệu thu thập (JSONL)
-├── realestate_property_addresses_selenium_checkpoint.json
-├── realestate_debug_html/                       # HTML debug (tuỳ chọn)
+├── realestate_bucket_checkpoint.json
+├── realestate_debug_html_buckets/               # HTML debug (tuỳ chọn)
 │   └── buy/new-south-wales/list-1.html
 ├── qdrant_raw_html_by_address/                  # HTML thô từng listing
 │   ├── manifest.csv
 │   └── sold/queensland/<address>-<id>.html
-└── domain_listings_qld/                         # HTML listing domain.com.au
-    ├── index.json
-    └── <slug>/
-        ├── domain_listing.json
-        └── domain_listing_raw.html
 ```
 
 **Schema bản ghi JSONL (realestate.com.au):**
@@ -343,7 +356,7 @@ BypassAkamai/
 ## Các tính năng nổi bật
 
 ### Vượt qua bảo vệ Akamai
-SeleniumBase chạy ở chế độ **Undetected Chrome (UC mode)**, mô phỏng hành vi trình duyệt thật để vượt qua lớp bảo vệ Akamai Bot Manager của realestate.com.au và domain.com.au.
+SeleniumBase chạy ở chế độ **Undetected Chrome (UC mode)**, mô phỏng hành vi trình duyệt thật để vượt qua lớp bảo vệ Akamai Bot Manager của realestate.com.au.
 
 ### Trích xuất địa chỉ đa tầng
 Script sử dụng ba chiến lược trích xuất theo thứ tự độ tin cậy:
@@ -365,7 +378,7 @@ Script tự động nhận diện các dấu hiệu chặn từ Akamai (`window.
 ## Lưu ý quan trọng
 
 > [!WARNING]
-> Script này chỉ dành cho mục đích **nghiên cứu và thu thập dữ liệu nội bộ**. Việc thu thập dữ liệu từ realestate.com.au và domain.com.au phải tuân thủ [Điều khoản dịch vụ](https://www.realestate.com.au/terms-of-use/) của từng nền tảng. Không sử dụng để phục vụ mục đích thương mại trái phép.
+> Script này chỉ dành cho mục đích **nghiên cứu và thu thập dữ liệu nội bộ**. Việc thu thập dữ liệu từ realestate.com.au phải tuân thủ [Điều khoản dịch vụ](https://www.realestate.com.au/terms-of-use/) của nền tảng. Không sử dụng để phục vụ mục đích thương mại trái phép.
 
 > [!NOTE]
 > Hiệu quả vượt qua Akamai phụ thuộc vào phiên bản Chrome, cấu hình máy, và mức độ áp lực crawl. Nên sử dụng `--delay` đủ lớn (≥ 2 giây) và `--skip-access-challenges` để ổn định quá trình thu thập dài hạn.

@@ -53,7 +53,7 @@ from property_scrapers.realestate_addresses import (
 from bs4 import BeautifulSoup
 
 
-DEFAULT_CHECKPOINT = "realestate_property_addresses_selenium_checkpoint.json"
+DEFAULT_CHECKPOINT = "realestate_bucket_checkpoint.json"
 
 
 class SeleniumBaseFetcher:

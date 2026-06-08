@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Editor/local tool state
+.vscode/
+.sixth/
+.zhanlu/
+
+# Secrets and local credentials
+mykeys/
+.env
+.env.*
+
+# Docker/local output mounts
+data/
+
+# Crawl outputs and checkpoints
+downloaded_files/
+qdrant_raw_html*/
+realestate_debug_html*/
+domain_listings*/
+*.jsonl
+*_checkpoint.json
+realestate_bucket_checkpoint.json
+manifest.csv
+
+# Local sample/debug artifacts
+domain_listing.json
+domain_listing_raw.html
+domain_urls.json
+domain_urls.txt
+queensland_urls.txt
+*.snapshot
