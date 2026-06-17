@@ -14,7 +14,8 @@ Thu thập địa chỉ và URL bất động sản từ **realestate.com.au** b
 - [Cài đặt nhanh](#cài-đặt-nhanh)
 - [Hướng dẫn sử dụng](#hướng-dẫn-sử-dụng)
   - [Bước 1 – Thu thập địa chỉ bất động sản (realestate.com.au)](#bước-1--thu-thập-địa-chỉ-bất-động-sản-realestatecomar)
-  - [Bước 2 – Tải HTML thô từ danh sách Qdrant](#bước-2--tải-html-thô-từ-danh-sách-qdrant)
+  - [Bước 2 – Chạy code mới: property.com.au SOLD index](#bước-2--chạy-code-mới-propertycomau-sold-index)
+  - [Bước 3 – Tải HTML thô từ danh sách Qdrant](#bước-3--tải-html-thô-từ-danh-sách-qdrant)
 - [Cấu trúc thư mục đầu ra](#cấu-trúc-thư-mục-đầu-ra)
 - [Tham số dòng lệnh](#tham-số-dòng-lệnh)
 - [Các tính năng nổi bật](#các-tính-năng-nổi-bật)
@@ -178,9 +179,6 @@ Các command chính:
 # Thu thập URL + địa chỉ, lưu JSONL + Qdrant
 docker compose run --rm app collect --modes buy rent sold --states new-south-wales victoria --resume
 
-# Thu thập property.com.au SOLD index, lưu JSONL + Qdrant
-docker compose run --rm app collect-property-sold --resume --skip-access-challenges
-
 # Tải HTML thô từ Qdrant
 docker compose run --rm app download-html --modes buy --states new-south-wales --resume --keep-going
 
@@ -272,67 +270,66 @@ python real_estate_property_addresses_selenium.py \
 
 ---
 
-### Bước 2 – Thu thập property.com.au SOLD index
+### Bước 2 – Chạy code mới: property.com.au SOLD index
 
-Script này đọc `australian_postcodes.csv`, chỉ giữ 7 state đã chốt, mặc định bỏ `Post Office Boxes`, `LVR`, dòng removed, và các dòng không phải delivery area, loại trùng theo `state + locality + postcode`, crawl trang SOLD search của property.com.au theo từng suburb/postcode bucket, rồi ghi URL/address vào JSONL và Qdrant. Chỉ dùng `--include-non-delivery-areas` nếu muốn bật lại các postcode nhiễu.
+Script này đọc `australian_postcodes.csv`, crawl SOLD search của property.com.au theo suburb/postcode, rồi lưu URL + địa chỉ vào JSONL. Nếu không dùng `--dry-run`, script cũng ghi vào Qdrant.
 
-7 state mặc định:
+#### 1. Cài thư viện
 
-```text
-new-south-wales victoria queensland south-australia western-australia tasmania northern-territory
+```bash
+pip install -r requirements.txt
 ```
 
-Collection Qdrant mặc định:
-
-```text
-PropertySoldIndex
-```
-
-Payload chính:
-
-```json
-{
-  "url": "https://www.property.com.au/qld/the-gap-4061/canterbury-pl/26-pid-8391988/",
-  "address": "26 Canterbury Place, The Gap, QLD 4061",
-  "status": "sold",
-  "state_slug": "queensland"
-}
-```
-
-Chạy local:
+#### 2. Chạy thử nhỏ, không cần Qdrant
 
 ```bash
 python property_com_au_sold_index_selenium.py \
-  --postcodes-csv australian_postcodes.csv \
-  --qdrant-url http://localhost:6333 \
-  --collection PropertySoldIndex \
-  --resume \
-  --skip-access-challenges
-```
-
-Chạy thử nhỏ:
-
-```bash
-python property_com_au_sold_index_selenium.py \
+  --states qld \
   --bucket-limit 3 \
   --max-pages-per-bucket 2 \
   --limit 50 \
-  --headed \
-  --dry-run
+  --dry-run \
+  --headed
 ```
 
-Docker:
+#### 3. Chạy thật
 
-```bash
-docker compose run --rm app collect-property-sold --resume --skip-access-challenges
-```
-
-Bucket quá lớn sẽ được ghi vào `property_sold_overflow.csv` khi `total_results > 1000`. Có thể chỉnh page cap và ngưỡng overflow bằng CLI:
+Trước khi chạy thật, hãy đảm bảo Qdrant đang chạy ở `http://localhost:6333`.
 
 ```bash
 python property_com_au_sold_index_selenium.py \
-  --max-pages-per-bucket 50 \
-  --overflow-threshold 1000
+  --states qld \
+  --qdrant-url http://localhost:6333 \
+  --collection PropertySoldIndex \
+  --resume
+```
+
+Muốn chạy tất cả bang thì đổi `--states qld` thành:
+
+```bash
+--states all
+```
+
+#### 4. Chạy tiếp sau khi dừng
+
+Chạy lại cùng lệnh và giữ `--resume`:
+
+```bash
+python property_com_au_sold_index_selenium.py \
+  --states qld \
+  --qdrant-url http://localhost:6333 \
+  --collection PropertySoldIndex \
+  --resume
+```
+
+Các file kết quả mặc định:
+
+```text
+property_sold_index.jsonl
+property_sold_checkpoint.json
+property_sold_audit.jsonl
+property_sold_failed.csv
+property_sold_overflow.csv
 ```
 
 ### Bước 2b – Crawl property.com.au SOLD và lưu raw HTML trực tiếp

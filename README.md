@@ -14,7 +14,8 @@ Collect property addresses and URLs from **realestate.com.au**, using **Selenium
 - [Quick Start](#quick-start)
 - [Usage Guide](#usage-guide)
   - [Step 1 – Collect Property Addresses (realestate.com.au)](#step-1--collect-property-addresses-realestatecomar)
-  - [Step 2 – Download Raw HTML from Qdrant](#step-2--download-raw-html-from-qdrant)
+  - [Step 2 – Run the new property.com.au SOLD index scraper](#step-2--run-the-new-propertycomau-sold-index-scraper)
+  - [Step 3 – Download Raw HTML from Qdrant](#step-3--download-raw-html-from-qdrant)
 - [Output Structure](#output-structure)
 - [CLI Reference](#cli-reference)
 - [Features](#features)
@@ -178,9 +179,6 @@ Main commands:
 # Collect URL/address records into JSONL + Qdrant
 docker compose run --rm app collect --modes buy rent sold --states new-south-wales victoria --resume
 
-# Collect property.com.au SOLD index into JSONL + Qdrant
-docker compose run --rm app collect-property-sold --resume --skip-access-challenges
-
 # Download raw HTML from Qdrant
 docker compose run --rm app download-html --modes buy --states new-south-wales --resume --keep-going
 
@@ -263,67 +261,66 @@ python real_estate_property_addresses_selenium.py \
 
 ---
 
-### Step 2 – Collect property.com.au SOLD Index
+### Step 2 – Run the new property.com.au SOLD index scraper
 
-This script reads `australian_postcodes.csv`, keeps the configured 7 states, skips `Post Office Boxes`, `LVR`, removed rows, and other non-delivery rows by default, deduplicates by `state + locality + postcode`, crawls property.com.au SOLD search pages per suburb/postcode bucket, and writes URL/address records to JSONL and Qdrant. Use `--include-non-delivery-areas` only if you explicitly want noisy postcode rows back.
+This script reads `australian_postcodes.csv`, crawls property.com.au SOLD search by suburb/postcode, and saves URL + address records to JSONL. Without `--dry-run`, it also writes records to Qdrant.
 
-Default states:
+#### 1. Install packages
 
-```text
-new-south-wales victoria queensland south-australia western-australia tasmania northern-territory
+```bash
+pip install -r requirements.txt
 ```
 
-Default Qdrant collection:
-
-```text
-PropertySoldIndex
-```
-
-Main payload fields:
-
-```json
-{
-  "url": "https://www.property.com.au/qld/the-gap-4061/canterbury-pl/26-pid-8391988/",
-  "address": "26 Canterbury Place, The Gap, QLD 4061",
-  "status": "sold",
-  "state_slug": "queensland"
-}
-```
-
-Local run:
+#### 2. Run a small test without Qdrant
 
 ```bash
 python property_com_au_sold_index_selenium.py \
-  --postcodes-csv australian_postcodes.csv \
-  --qdrant-url http://localhost:6333 \
-  --collection PropertySoldIndex \
-  --resume \
-  --skip-access-challenges
-```
-
-Small test:
-
-```bash
-python property_com_au_sold_index_selenium.py \
+  --states qld \
   --bucket-limit 3 \
   --max-pages-per-bucket 2 \
   --limit 50 \
-  --headed \
-  --dry-run
+  --dry-run \
+  --headed
 ```
 
-Docker:
+#### 3. Run for real
 
-```bash
-docker compose run --rm app collect-property-sold --resume --skip-access-challenges
-```
-
-Large buckets are written to `property_sold_overflow.csv` when `total_results > 1000`. Both the page cap and overflow threshold are configurable:
+Before running for real, make sure Qdrant is available at `http://localhost:6333`.
 
 ```bash
 python property_com_au_sold_index_selenium.py \
-  --max-pages-per-bucket 50 \
-  --overflow-threshold 1000
+  --states qld \
+  --qdrant-url http://localhost:6333 \
+  --collection PropertySoldIndex \
+  --resume
+```
+
+To run all states, replace `--states qld` with:
+
+```bash
+--states all
+```
+
+#### 4. Resume after stopping
+
+Run the same command again and keep `--resume`:
+
+```bash
+python property_com_au_sold_index_selenium.py \
+  --states qld \
+  --qdrant-url http://localhost:6333 \
+  --collection PropertySoldIndex \
+  --resume
+```
+
+Default output files:
+
+```text
+property_sold_index.jsonl
+property_sold_checkpoint.json
+property_sold_audit.jsonl
+property_sold_failed.csv
+property_sold_overflow.csv
 ```
 
 ### Step 2b – Crawl property.com.au SOLD and Save Raw HTML Directly
