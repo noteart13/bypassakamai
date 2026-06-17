@@ -178,6 +178,9 @@ Các command chính:
 # Thu thập URL + địa chỉ, lưu JSONL + Qdrant
 docker compose run --rm app collect --modes buy rent sold --states new-south-wales victoria --resume
 
+# Thu thập property.com.au SOLD index, lưu JSONL + Qdrant
+docker compose run --rm app collect-property-sold --resume --skip-access-challenges
+
 # Tải HTML thô từ Qdrant
 docker compose run --rm app download-html --modes buy --states new-south-wales --resume --keep-going
 
@@ -197,6 +200,25 @@ Mặc định wrapper Docker tự thêm:
 --checkpoint /data/realestate_bucket_checkpoint.json
 --debug-html-dir /data/realestate_debug_html_buckets
 --output-dir /data/qdrant_raw_html_by_address
+```
+
+Để chạy Chrome ở chế độ headed trong virtual display, set `BROWSER_DISPLAY=xvfb` và truyền `--headed`:
+
+```bash
+BROWSER_DISPLAY=xvfb docker compose run --rm app collect --headed --modes buy --states queensland --max-pages 2 --limit 50
+```
+
+Windows PowerShell:
+
+```powershell
+$env:BROWSER_DISPLAY="xvfb"
+docker compose run --rm app collect --headed --modes buy --states queensland --max-pages 2 --limit 50
+```
+
+Nếu có proxy hợp lệ, truyền rõ bằng `--proxy`:
+
+```bash
+docker compose run --rm app collect --proxy http://user:pass@host:port --modes buy --states queensland
 ```
 
 ---
@@ -250,7 +272,105 @@ python real_estate_property_addresses_selenium.py \
 
 ---
 
-### Bước 2 – Tải HTML thô từ danh sách Qdrant
+### Bước 2 – Thu thập property.com.au SOLD index
+
+Script này đọc `australian_postcodes.csv`, chỉ giữ 7 state đã chốt, mặc định bỏ `Post Office Boxes`, `LVR`, dòng removed, và các dòng không phải delivery area, loại trùng theo `state + locality + postcode`, crawl trang SOLD search của property.com.au theo từng suburb/postcode bucket, rồi ghi URL/address vào JSONL và Qdrant. Chỉ dùng `--include-non-delivery-areas` nếu muốn bật lại các postcode nhiễu.
+
+7 state mặc định:
+
+```text
+new-south-wales victoria queensland south-australia western-australia tasmania northern-territory
+```
+
+Collection Qdrant mặc định:
+
+```text
+PropertySoldIndex
+```
+
+Payload chính:
+
+```json
+{
+  "url": "https://www.property.com.au/qld/the-gap-4061/canterbury-pl/26-pid-8391988/",
+  "address": "26 Canterbury Place, The Gap, QLD 4061",
+  "status": "sold",
+  "state_slug": "queensland"
+}
+```
+
+Chạy local:
+
+```bash
+python property_com_au_sold_index_selenium.py \
+  --postcodes-csv australian_postcodes.csv \
+  --qdrant-url http://localhost:6333 \
+  --collection PropertySoldIndex \
+  --resume \
+  --skip-access-challenges
+```
+
+Chạy thử nhỏ:
+
+```bash
+python property_com_au_sold_index_selenium.py \
+  --bucket-limit 3 \
+  --max-pages-per-bucket 2 \
+  --limit 50 \
+  --headed \
+  --dry-run
+```
+
+Docker:
+
+```bash
+docker compose run --rm app collect-property-sold --resume --skip-access-challenges
+```
+
+Bucket quá lớn sẽ được ghi vào `property_sold_overflow.csv` khi `total_results > 1000`. Có thể chỉnh page cap và ngưỡng overflow bằng CLI:
+
+```bash
+python property_com_au_sold_index_selenium.py \
+  --max-pages-per-bucket 50 \
+  --overflow-threshold 1000
+```
+
+### Bước 2b – Crawl property.com.au SOLD và lưu raw HTML trực tiếp
+
+Dùng script này khi không muốn đi qua Qdrant. Script đọc `australian_postcodes.csv`, crawl SOLD search result, mở từng URL detail, rồi lưu raw HTML trực tiếp vào `qdrant_raw_html_by_address/sold/<state>/`.
+
+Chạy thử nhỏ local:
+
+```bash
+python property_com_au_sold_html_selenium.py \
+  --bucket-limit 1 \
+  --max-pages-per-bucket 1 \
+  --limit 5 \
+  --output-dir qdrant_raw_html_by_address \
+  --headed \
+  --keep-going
+```
+
+Chạy full local với resume:
+
+```bash
+python property_com_au_sold_html_selenium.py \
+  --postcodes-csv australian_postcodes.csv \
+  --output-dir qdrant_raw_html_by_address \
+  --resume \
+  --skip-access-challenges \
+  --keep-going
+```
+
+Docker:
+
+```bash
+docker compose run --rm app collect-property-sold-html --resume --skip-access-challenges --keep-going
+```
+
+---
+
+### Bước 3 – Tải HTML thô từ danh sách Qdrant
 
 Sau khi Bước 1 hoàn thành, script này đọc các URL đã lưu trong Qdrant và tải HTML thô của từng trang listing.
 
@@ -353,10 +473,40 @@ BypassAkamai/
 
 ---
 
+## Khắc phục lỗi thường gặp
+
+### Docker chạy nhưng `Saved 0 unique property address records`
+
+Log thường gặp:
+
+```text
+Access challenge detected; waiting up to 60.0s
+Skip: realestate.com.au returned an access challenge instead of listings...
+Saved 0 unique property address records
+```
+
+Ý nghĩa:
+
+- Docker, Chrome và Qdrant vẫn đang chạy.
+- Website trả về trang access challenge thay vì HTML danh sách listing.
+- `--headed`, `--challenge-wait`, `--skip-access-challenges` chỉ giúp chờ hoặc bỏ qua trang bị chặn; không đảm bảo lấy được dữ liệu.
+- Cảnh báo version Qdrant là cảnh báo phụ, không phải nguyên nhân làm `Saved 0`.
+
+Thử chạy chậm hơn bằng trình duyệt headed qua Xvfb:
+
+```powershell
+$env:BROWSER_DISPLAY="xvfb"
+docker compose run --rm app collect --headed --modes buy --states queensland --max-pages 2 --limit 50 --resume --challenge-wait 60 --skip-access-challenges --delay 8
+```
+
+Nếu vẫn `Saved 0`, môi trường Docker/browser/network hiện tại đang bị challenge. Nên dùng nguồn dữ liệu/phiên truy cập được uỷ quyền, chạy từ môi trường mạng/trình duyệt được phép, hoặc giảm áp lực crawl thêm.
+
+---
+
 ## Các tính năng nổi bật
 
-### Vượt qua bảo vệ Akamai
-SeleniumBase chạy ở chế độ **Undetected Chrome (UC mode)**, mô phỏng hành vi trình duyệt thật để vượt qua lớp bảo vệ Akamai Bot Manager của realestate.com.au.
+### Xử lý access challenge
+SeleniumBase chạy ở chế độ **Undetected Chrome (UC mode)** và có thể chờ hoặc bỏ qua access challenge. Cơ chế này không đảm bảo lấy được dữ liệu khi website chặn trình duyệt, IP, hoặc kiểu crawl hiện tại.
 
 ### Trích xuất địa chỉ đa tầng
 Script sử dụng ba chiến lược trích xuất theo thứ tự độ tin cậy:

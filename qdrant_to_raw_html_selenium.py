@@ -50,6 +50,10 @@ def clean_text(value: object) -> str:
     return re.sub(r"\s+", " ", str(value)).strip()
 
 
+def normalize_url_for_match(url: str) -> str:
+    return clean_text(url).rstrip("/")
+
+
 def listing_id_from_url(url: str) -> str:
     path = urlparse(url).path.strip("/")
     match = re.search(r"-(\d+)$", path)
@@ -69,7 +73,7 @@ def filename_slug(value: str, max_length: int = 150) -> str:
 
 
 def infer_mode(payload: dict) -> str:
-    mode = clean_text(payload.get("mode") or payload.get("listing_type")).lower()
+    mode = clean_text(payload.get("mode") or payload.get("listing_type") or payload.get("status")).lower()
     if mode in MODES:
         return mode
     url = clean_text(payload.get("url")).lower()
@@ -121,6 +125,7 @@ def iter_qdrant_targets(args):
     seen_urls = set()
     modes = set(args.modes) if args.modes else None
     states = set(args.states) if args.states else None
+    urls = {normalize_url_for_match(url) for url in args.urls} if args.urls else None
 
     while True:
         points, offset = client.scroll(
@@ -136,6 +141,8 @@ def iter_qdrant_targets(args):
             if not target:
                 continue
             if target.url in seen_urls:
+                continue
+            if urls and normalize_url_for_match(target.url) not in urls:
                 continue
             if modes and target.mode not in modes:
                 continue
@@ -161,15 +168,26 @@ def output_path_for_target(output_dir: Path, target: ListingTarget) -> Path:
 
 def looks_like_access_challenge(html: str) -> bool:
     lower_html = html.lower()
-    return any(
-        marker in lower_html
-        for marker in [
-            "window.kpsdk",
-            "kp_uid",
-            "access denied",
-            "pardon our interruption",
-        ]
-    )
+    hard_challenge_markers = [
+        "access denied",
+        "pardon our interruption",
+        "please verify you are a human",
+        "unusual traffic",
+    ]
+    if any(marker in lower_html for marker in hard_challenge_markers):
+        return True
+
+    property_page_markers = [
+        "property data for",
+        "__typename\\\":\\\"propertypage",
+        "__typename\":\"propertypage",
+        "property-detail-page",
+        "property.com.au",
+    ]
+    if any(marker in lower_html for marker in property_page_markers):
+        return False
+
+    return any(marker in lower_html for marker in ["window.kpsdk", "kp_uid"])
 
 
 class SeleniumRawFetcher:
@@ -180,6 +198,7 @@ class SeleniumRawFetcher:
         page_settle: float,
         challenge_wait: float,
         retries: int,
+        proxy: str | None,
         uc: bool,
     ) -> None:
         self.headed = headed
@@ -187,6 +206,7 @@ class SeleniumRawFetcher:
         self.page_settle = page_settle
         self.challenge_wait = challenge_wait
         self.retries = retries
+        self.proxy = proxy
         self.uc = uc
         self._context = None
         self._sb = None
@@ -200,7 +220,7 @@ class SeleniumRawFetcher:
         return None
 
     def _start(self) -> None:
-        self._context = SB(uc=self.uc, headless=not self.headed)
+        self._context = SB(uc=self.uc, headless=not self.headed, proxy=self.proxy)
         self._sb = self._context.__enter__()
         self._sb.driver.set_page_load_timeout(self.timeout)
 
@@ -286,6 +306,7 @@ def export(args) -> int:
         page_settle=args.page_settle,
         challenge_wait=args.challenge_wait,
         retries=args.selenium_retries,
+        proxy=args.proxy,
         uc=not args.no_uc,
     ) as fetcher:
         for target in iter_qdrant_targets(args):
@@ -344,12 +365,14 @@ def main() -> None:
     parser.add_argument("--output-dir", default="qdrant_raw_html")
     parser.add_argument("--batch-size", type=int, default=500)
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--urls", nargs="+", default=None, help="Only export these exact listing URLs from Qdrant.")
     parser.add_argument("--modes", nargs="+", choices=["buy", "sold", "rent"], default=None)
     parser.add_argument("--states", nargs="+", default=None, help="State slugs, e.g. new-south-wales queensland")
     parser.add_argument("--skip-unknown", action="store_true")
     parser.add_argument("--resume", action="store_true", help="Skip files that already exist.")
     parser.add_argument("--headed", action="store_true")
     parser.add_argument("--no-uc", action="store_true", help="Disable SeleniumBase UC mode.")
+    parser.add_argument("--proxy", default=None, help="Optional authorised proxy for SeleniumBase.")
     parser.add_argument("--timeout", type=float, default=30.0)
     parser.add_argument("--page-settle", type=float, default=2.0)
     parser.add_argument("--challenge-wait", type=float, default=0.0)

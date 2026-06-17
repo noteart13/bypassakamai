@@ -18,6 +18,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 from selenium.common.exceptions import WebDriverException
 from seleniumbase import SB
@@ -29,6 +30,7 @@ from property_scrapers.realestate_addresses import (
     PROPERTY_URL_RE,
     PropertyAddress,
     QdrantSink,
+    STATE_SLUGS,
     access_challenge_error,
     address_from_postal_schema,
     build_search_targets,
@@ -54,6 +56,7 @@ from bs4 import BeautifulSoup
 
 
 DEFAULT_CHECKPOINT = "realestate_bucket_checkpoint.json"
+STATE_CODE_TO_SLUG = {code: slug for slug, code in STATE_SLUGS.items()}
 
 
 class SeleniumBaseFetcher:
@@ -65,6 +68,7 @@ class SeleniumBaseFetcher:
         page_settle: float,
         challenge_wait: float,
         selenium_retries: int,
+        proxy: str | None = None,
         uc: bool = True,
     ) -> None:
         self.headed = headed
@@ -73,6 +77,7 @@ class SeleniumBaseFetcher:
         self.page_settle = page_settle
         self.challenge_wait = challenge_wait
         self.selenium_retries = selenium_retries
+        self.proxy = proxy
         self.uc = uc
         self._context = None
         self._sb = None
@@ -86,7 +91,7 @@ class SeleniumBaseFetcher:
         return None
 
     def _start(self) -> None:
-        self._context = SB(uc=self.uc, headless=not self.headed)
+        self._context = SB(uc=self.uc, headless=not self.headed, proxy=self.proxy)
         self._sb = self._context.__enter__()
 
     def _stop(self) -> None:
@@ -222,6 +227,85 @@ def save_checkpoint(
     temp_path.replace(path)
 
 
+def title_from_slug(value: str) -> str:
+    return " ".join(part.capitalize() for part in re.split(r"[-_\s]+", value) if part)
+
+
+def infer_direct_address(url: str, state_slug: str | None = None) -> tuple[str, str, str]:
+    parsed = urlparse(url)
+    parts = [part for part in parsed.path.strip("/").split("/") if part]
+    inferred_state_slug = state_slug or "unknown"
+    state_code = STATE_SLUGS.get(inferred_state_slug, "")
+    address = ""
+
+    if parsed.netloc.lower().endswith("property.com.au") and len(parts) >= 4:
+        url_state_code = parts[0].upper()
+        inferred_state_slug = state_slug or STATE_CODE_TO_SLUG.get(url_state_code, "unknown")
+        state_code = STATE_SLUGS.get(inferred_state_slug, url_state_code)
+
+        suburb_match = re.match(r"(.+)-(\d{4})$", parts[1])
+        suburb = title_from_slug(suburb_match.group(1) if suburb_match else parts[1])
+        postcode = suburb_match.group(2) if suburb_match else ""
+        street = title_from_slug(parts[2])
+        number_match = re.match(r"(.+?)-pid-\d+$", parts[3], re.IGNORECASE)
+        number = title_from_slug(number_match.group(1) if number_match else parts[3])
+
+        address = f"{number} {street}, {suburb}"
+        if state_code and postcode:
+            address = f"{address}, {state_code} {postcode}"
+        elif state_code:
+            address = f"{address}, {state_code}"
+
+    return address, inferred_state_slug, state_code
+
+
+def collect_direct_url(args) -> int:
+    output_path = Path(args.output)
+    direct_url = clean_url(args.direct_url)
+    address, state_slug, state_code = infer_direct_address(direct_url, args.direct_state)
+    address = args.direct_address or address or direct_url
+    property_record = PropertyAddress(
+        url=direct_url,
+        address=address,
+        listing_id=listing_id_from_url(direct_url),
+        listing_type=args.direct_mode,
+        state_slug=state_slug,
+        state_code=state_code,
+        search_url=direct_url,
+        page=0,
+        source=urlparse(direct_url).netloc or "direct",
+        collected_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    )
+    seen_urls = load_seen_urls(output_path) if args.resume else set()
+    sink = (
+        None
+        if args.dry_run
+        else MetadataQdrantSink(
+            args.qdrant_url,
+            args.collection,
+            args.qdrant_api_key,
+            recreate=args.recreate_collection,
+        )
+    )
+
+    extracted_count, saved_count, qdrant_count = save_properties(
+        [property_record],
+        seen_urls,
+        output_path,
+        sink,
+    )
+    print(f"Direct URL : {direct_url}")
+    print(f"Address    : {address}")
+    print(f"Mode       : {args.direct_mode}")
+    print(f"State      : {state_slug}")
+    print(f"Output     : {output_path}")
+    print(f"Qdrant     : {'disabled (dry-run)' if args.dry_run else args.qdrant_url}")
+    print(f"Collection : {args.collection}")
+    print("-" * 72)
+    print(f"extracted={extracted_count} saved={saved_count} qdrant={qdrant_count}")
+    return saved_count
+
+
 def pair_index(pairs: list[tuple[str, str]], mode: str | None, state_slug: str | None) -> int | None:
     if not mode or not state_slug:
         return None
@@ -338,6 +422,8 @@ def handle_access_challenge(
 def collect(args) -> int:
     if args.resume and args.recreate_collection:
         raise RuntimeError("--resume cannot be used with --recreate-collection.")
+    if args.direct_url:
+        return collect_direct_url(args)
 
     states = parse_states(args.states)
     modes = parse_modes(args.modes)
@@ -396,6 +482,7 @@ def collect(args) -> int:
         page_settle=args.page_settle,
         challenge_wait=args.challenge_wait,
         selenium_retries=args.selenium_retries,
+        proxy=args.proxy,
         uc=not args.no_uc,
     ) as fetcher:
         for mode in modes:
@@ -548,6 +635,19 @@ def main() -> None:
         help="Derive suburb/postcode buckets from an existing JSONL output file's addresses.",
     )
     parser.add_argument("--modes", nargs="+", default=["buy", "sold", "rent"], help="buy, sold, rent, or all")
+    parser.add_argument("--direct-url", default=None, help="Insert one listing URL directly into JSONL/Qdrant.")
+    parser.add_argument(
+        "--direct-address",
+        default=None,
+        help="Address for --direct-url. Inferred for property.com.au URLs when omitted.",
+    )
+    parser.add_argument("--direct-state", default=None, help="State slug for --direct-url, e.g. queensland.")
+    parser.add_argument(
+        "--direct-mode",
+        choices=["unknown", "buy", "sold", "rent"],
+        default="unknown",
+        help="Listing mode for --direct-url.",
+    )
     parser.add_argument("--collection", default=DEFAULT_COLLECTION, help="Qdrant collection name")
     parser.add_argument("--qdrant-url", default="http://localhost:6333", help="Qdrant URL")
     parser.add_argument("--qdrant-api-key", default=None, help="Qdrant API key, if required")
@@ -566,6 +666,7 @@ def main() -> None:
     )
     parser.add_argument("--headed", action="store_true", help="Show browser window")
     parser.add_argument("--no-uc", action="store_true", help="Disable SeleniumBase UC mode")
+    parser.add_argument("--proxy", default=None, help="Optional authorised proxy for SeleniumBase.")
     parser.add_argument("--max-pages", type=int, default=None, help="Maximum pages per state/mode")
     parser.add_argument("--limit", type=int, default=None, help="Stop after this many unique properties")
     parser.add_argument("--delay", type=float, default=2.0, help="Delay between search pages")

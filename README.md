@@ -178,6 +178,9 @@ Main commands:
 # Collect URL/address records into JSONL + Qdrant
 docker compose run --rm app collect --modes buy rent sold --states new-south-wales victoria --resume
 
+# Collect property.com.au SOLD index into JSONL + Qdrant
+docker compose run --rm app collect-property-sold --resume --skip-access-challenges
+
 # Download raw HTML from Qdrant
 docker compose run --rm app download-html --modes buy --states new-south-wales --resume --keep-going
 
@@ -189,6 +192,25 @@ docker compose run --rm app qdrant-restore /data/PropertyAddress.snapshot
 ```
 
 The Docker wrapper automatically adds the internal Qdrant URL, collection, and `/data` output paths.
+
+To run Chrome in headed mode inside a virtual display, set `BROWSER_DISPLAY=xvfb` and pass `--headed`:
+
+```bash
+BROWSER_DISPLAY=xvfb docker compose run --rm app collect --headed --modes buy --states queensland --max-pages 2 --limit 50
+```
+
+Windows PowerShell:
+
+```powershell
+$env:BROWSER_DISPLAY="xvfb"
+docker compose run --rm app collect --headed --modes buy --states queensland --max-pages 2 --limit 50
+```
+
+If you have an authorised proxy, pass it explicitly:
+
+```bash
+docker compose run --rm app collect --proxy http://user:pass@host:port --modes buy --states queensland
+```
 
 ---
 
@@ -241,7 +263,105 @@ python real_estate_property_addresses_selenium.py \
 
 ---
 
-### Step 2 – Download Raw HTML from Qdrant
+### Step 2 – Collect property.com.au SOLD Index
+
+This script reads `australian_postcodes.csv`, keeps the configured 7 states, skips `Post Office Boxes`, `LVR`, removed rows, and other non-delivery rows by default, deduplicates by `state + locality + postcode`, crawls property.com.au SOLD search pages per suburb/postcode bucket, and writes URL/address records to JSONL and Qdrant. Use `--include-non-delivery-areas` only if you explicitly want noisy postcode rows back.
+
+Default states:
+
+```text
+new-south-wales victoria queensland south-australia western-australia tasmania northern-territory
+```
+
+Default Qdrant collection:
+
+```text
+PropertySoldIndex
+```
+
+Main payload fields:
+
+```json
+{
+  "url": "https://www.property.com.au/qld/the-gap-4061/canterbury-pl/26-pid-8391988/",
+  "address": "26 Canterbury Place, The Gap, QLD 4061",
+  "status": "sold",
+  "state_slug": "queensland"
+}
+```
+
+Local run:
+
+```bash
+python property_com_au_sold_index_selenium.py \
+  --postcodes-csv australian_postcodes.csv \
+  --qdrant-url http://localhost:6333 \
+  --collection PropertySoldIndex \
+  --resume \
+  --skip-access-challenges
+```
+
+Small test:
+
+```bash
+python property_com_au_sold_index_selenium.py \
+  --bucket-limit 3 \
+  --max-pages-per-bucket 2 \
+  --limit 50 \
+  --headed \
+  --dry-run
+```
+
+Docker:
+
+```bash
+docker compose run --rm app collect-property-sold --resume --skip-access-challenges
+```
+
+Large buckets are written to `property_sold_overflow.csv` when `total_results > 1000`. Both the page cap and overflow threshold are configurable:
+
+```bash
+python property_com_au_sold_index_selenium.py \
+  --max-pages-per-bucket 50 \
+  --overflow-threshold 1000
+```
+
+### Step 2b – Crawl property.com.au SOLD and Save Raw HTML Directly
+
+Use this when you do not want to go through Qdrant. The script reads `australian_postcodes.csv`, crawls SOLD search results, opens each property detail URL, and saves raw HTML directly into `qdrant_raw_html_by_address/sold/<state>/`.
+
+Small local test:
+
+```bash
+python property_com_au_sold_html_selenium.py \
+  --bucket-limit 1 \
+  --max-pages-per-bucket 1 \
+  --limit 5 \
+  --output-dir qdrant_raw_html_by_address \
+  --headed \
+  --keep-going
+```
+
+Full local run with resume:
+
+```bash
+python property_com_au_sold_html_selenium.py \
+  --postcodes-csv australian_postcodes.csv \
+  --output-dir qdrant_raw_html_by_address \
+  --resume \
+  --skip-access-challenges \
+  --keep-going
+```
+
+Docker:
+
+```bash
+docker compose run --rm app collect-property-sold-html --resume --skip-access-challenges --keep-going
+```
+
+---
+
+### Step 3 – Download Raw HTML from Qdrant
 
 After Step 1, this script reads the collected URLs from Qdrant and downloads the raw HTML of each individual listing page.
 
@@ -344,10 +464,40 @@ BypassAkamai/
 
 ---
 
+## Troubleshooting
+
+### Docker runs, but `Saved 0 unique property address records`
+
+Example log:
+
+```text
+Access challenge detected; waiting up to 60.0s
+Skip: realestate.com.au returned an access challenge instead of listings...
+Saved 0 unique property address records
+```
+
+Meaning:
+
+- Docker, Chrome, and Qdrant are running.
+- The target site returned an access-challenge page instead of listing HTML.
+- `--headed`, `--challenge-wait`, and `--skip-access-challenges` can wait/skip, but they do not guarantee access.
+- The Qdrant version warning is non-fatal; it is not the reason records are `0`.
+
+Try a slower headed run with Xvfb:
+
+```powershell
+$env:BROWSER_DISPLAY="xvfb"
+docker compose run --rm app collect --headed --modes buy --states queensland --max-pages 2 --limit 50 --resume --challenge-wait 60 --skip-access-challenges --delay 8
+```
+
+If it still saves `0`, the current Docker/browser/network environment is being challenged. Use an authorised data source, run from a network/browser session that is allowed, or reduce crawl pressure further.
+
+---
+
 ## Features
 
-### Akamai Bot Protection Bypass
-SeleniumBase runs in **Undetected Chrome (UC) mode**, emulating real browser fingerprints to pass through Akamai Bot Manager on realestate.com.au.
+### Access Challenge Handling
+SeleniumBase runs in **Undetected Chrome (UC) mode** and can wait for or skip access challenges. This does not guarantee access when the site blocks the current browser, IP, or crawl pattern.
 
 ### Three-tier Address Extraction
 Addresses are resolved using three strategies in order of confidence:
