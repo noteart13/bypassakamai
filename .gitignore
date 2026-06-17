@@ -20,16 +20,23 @@ data/
 downloaded_files/
 qdrant_raw_html*/
 realestate_debug_html*/
+property_sold_debug_html/
 domain_listings*/
 *.jsonl
 *_checkpoint.json
+*_audit.jsonl
+*_failed.csv
+*_overflow.csv
 realestate_bucket_checkpoint.json
 manifest.csv
 
 # Local sample/debug artifacts
+tmp_*/
+tmp_*
 domain_listing.json
 domain_listing_raw.html
 domain_urls.json
 domain_urls.txt
 queensland_urls.txt
+australian_postcodes.csv
 *.snapshot
