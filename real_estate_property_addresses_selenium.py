@@ -445,17 +445,26 @@ def _matches_search_bucket(
     bucket: SearchBucket,
     postcode_from_address: str = "",
 ) -> bool:
-    """Reject search-result bleed from other states or suburb/postcode buckets."""
+    """Reject search-result bleed from other states or suburb/postcode buckets.
+
+    FIX: Changed final fallthrough from False → True.
+    When we cannot determine suburb/postcode from the URL (non-standard URL patterns,
+    new development URLs, rural land), we accept the record and let Qdrant dedup
+    handle it — dropping valid listings silently is worse than a small amount of
+    cross-bucket noise.
+    """
     url_state, url_suburb, url_postcode = _extract_url_location(url)
     if url_state and url_state != bucket.state_slug:
-        return False
+        return False  # definitive state mismatch → reject
     if not bucket.suburb and not bucket.postcode:
         return True
     if url_suburb and url_postcode:
         return url_suburb == bucket.suburb.lower() and url_postcode == bucket.postcode
-    if postcode_from_address and postcode_from_address != bucket.postcode:
-        return False
-    return False
+    if postcode_from_address:
+        # Have postcode from address — use it to decide
+        return postcode_from_address == bucket.postcode
+    # Cannot determine match from URL or address → accept (do not silently drop)
+    return True
 
 
 def build_canonical_payload(rec: ForSaleRecord) -> dict[str, Any]:
@@ -1606,8 +1615,11 @@ def _process_bucket_loop(
 
                     # -- B. Access challenge check --
                     if _looks_like_access_challenge(html):
-                        metrics.access_challenges += 1
-                        print(f"{label} ACCESS CHALLENGE", flush=True)
+                            # FIX: flush buffer BEFORE abort — records saved to JSONL
+                            # are now also upserted to Qdrant (fixes qdrant=0 bug)
+                    store.flush()
+                    metrics.access_challenges += 1
+                    print(f"{label} ACCESS CHALLENGE", flush=True)
                         audit_event(
                             audit_path, "access_challenge",
                             lock=lock,
@@ -2309,16 +2321,19 @@ def main() -> None:
     parser.add_argument(
         "--overflow-threshold",
         type=int,
-        default=None,
-        help="Skip buckets with more than this many total_results listings.",
+        default=5000,  # FIX: was None; default 5000 prevents crawling site-wide 143K result buckets
+        help=(
+                  "Skip buckets with more than this many total_results listings. "
+                  "Default 5000 prevents the 143,479 site-wide cap from causing runaway pagination."
+              ),
     )
     parser.add_argument(
         "--stop-bucket-after-empty-save-pages",
         type=int,
-        default=None,
+        default=10,  # FIX: was None; 10 consecutive empty-save pages triggers early bucket exit
         help=(
-            "Stop a bucket after this many consecutive pages that saved 0 new records. "
-            "Useful for skipping stale pagination tails."
+        "Stop a bucket after this many consecutive pages that saved 0 new records. "
+        "Default 10 prevents phantom pagination loops on recycled search results."
         ),
     )
     parser.add_argument(
