@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="16" y1="8" x2="48" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#10b981" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#0f766e" stop-opacity="0.85"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer hex frame (bypass perimeter) -->
+  <path d="M32 4 L56 18 L56 46 L32 60 L8 46 L8 18 Z"
+        stroke="url(#g1)" stroke-width="2" stroke-linejoin="round" opacity="0.55"/>
+  <!-- Inner mark: stylised "B" + arrow -->
+  <path d="M22 18 H36 C40 18 42 20 42 24 C42 27 41 29 38 30 C42 30 44 33 44 36 C44 40 41 42 36 42 H22 Z"
+        fill="url(#g2)"/>
+  <!-- Arrow piercing through (the bypass) -->
+  <path d="M14 32 L52 32 M44 26 L52 32 L44 38"
+        stroke="#2dd4bf" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero compact">
+  <div>
+    <p class="eyebrow">History</p>
+    <h2>All jobs</h2>
+  </div>
+</section>
+
+<section class="panel">
+  <table>
+    <thead>
+      <tr>
+        <th>Job</th>
+        <th>Dataset</th>
+        <th>Status</th>
+        <th>Created</th>
+        <th>Started</th>
+        <th>Finished</th>
+        <th>Exit</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for job in jobs %}
+      <tr>
+        <td><a href="{{ url_for('job_detail', job_id=job.job_id) }}">{{ job.job_id }}</a></td>
+        <td>{{ job.profile_name }}</td>
+        <td>{{ job.status }}</td>
+        <td>{{ job.created_at }}</td>
+        <td>{{ job.started_at or "-" }}</td>
+        <td>{{ job.finished_at or "-" }}</td>
+        <td>{{ job.exit_code if job.exit_code is not none else "-" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7">No job history yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

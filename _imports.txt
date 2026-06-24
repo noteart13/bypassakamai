@@ -1,0 +1,40 @@
+"""
+Collect property.com.au FOR_SALE listings for Queensland by postcode bucket.
+
+This script is the primary FOR_SALE index crawler for property.com.au.
+It replaces the old realestate.com.au address collector and targets the
+correct site and search endpoint used by the actual Queensland crawl.
+
+Outputs
+-------
+JSONL  : property_for_sale_qld_postcodes.jsonl
+         Each record: url, address, status, state_slug, source, suburb,
+                      postcode, search_url, page, collected_at,
+                      sold_date, price, listing_key, rea_url
+Audit  : property_for_sale_qld_postcodes_audit.jsonl
+Failed : property_for_sale_qld_postcodes_failed.csv
+Overflow: property_for_sale_qld_postcodes_overflow.csv
+Checkpoint: property_for_sale_qld_postcodes_checkpoint[.worker.N].json
+
+Qdrant collection: PropertyForSaleQld
+  - Used for cross-worker dedup and resume across crawl sessions.
+
+Examples
+--------
+# Single-worker dry run, Brisbane postcode only:
+    python real_estate_property_addresses_selenium.py \\
+        --bucket-limit 1 --max-pages-per-bucket 3 --dry-run --headed
+
+# Resume a previous run with 4 parallel workers:
+    python real_estate_property_addresses_selenium.py \\
+        --workers 4 --resume
+
+# Full production run:
+    python real_estate_property_addresses_selenium.py \\
+        --workers 4 --collection PropertyForSaleQld \\
+        --output property_for_sale_qld_postcodes.jsonl --resume
+"""
+
+from __future__ import annotations
+
+import argparse

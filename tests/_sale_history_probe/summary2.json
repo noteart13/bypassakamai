@@ -1,0 +1,24 @@
+{
+  "property_url": "https://www.property.com.au/vic/caulfield-south-3162/pearce-st/17-pid-3817658",
+  "checked_at": "2026-06-18T05:07:09+00:00",
+  "final_url": "https://www.property.com.au/vic/caulfield-south-3162/pearce-st/17-pid-3817658/",
+  "rendered_html_bytes": 933483,
+  "visible_text_bytes": 10309,
+  "visible_sale_history_text": true,
+  "matched_pattern": "sold prices",
+  "graphql_calls": 0,
+  "xhr_calls": 0,
+  "graphql_key_hits": {
+    "\"soldEvents\"\\s*:": 0,
+    "\"saleEvents\"\\s*:": 0,
+    "\"saleHistory\"\\s*:": 0,
+    "\"salesHistory\"\\s*:": 0,
+    "\"pastSales\"\\s*:": 0,
+    "\"previousSales\"\\s*:": 0,
+    "\"propertyHistory\"\\s*:": 0,
+    "\"soldPrices\"\\s*:": 0,
+    "\"SoldPriceHistory\"": 0
+  },
+  "graphql_urls": [],
+  "xhr_urls": []
+}

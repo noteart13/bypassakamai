@@ -1,0 +1,104 @@
+[
+  {
+    "pca_url": "https://www.property.com.au/qld/brisbane-city-4000/adelaide-st/3303-501-pid-10891087",
+    "pca_final_url": "https://www.property.com.au/qld/brisbane-city-4000/adelaide-st/3303-501-pid-10891087/",
+    "pca_html_bytes": 1075051,
+    "pca_timeline_events": [
+      {
+        "year": "2026",
+        "status": "Listed for sale",
+        "title": "",
+        "details": "",
+        "date": "",
+        "agent": "",
+        "price_value": null,
+        "price_display": ""
+      },
+      {
+        "year": "2015",
+        "status": "Leased",
+        "title": "",
+        "details": "Leased 26 Jun 2015",
+        "date": "2015-06-26",
+        "agent": "",
+        "price_value": null,
+        "price_display": ""
+      },
+      {
+        "year": "2015",
+        "status": "Listed for rent",
+        "title": "",
+        "details": "",
+        "date": "",
+        "agent": "",
+        "price_value": null,
+        "price_display": ""
+      },
+      {
+        "year": "2014",
+        "status": "Withdrawn",
+        "title": "",
+        "details": "Withdrawn from rent",
+        "date": "",
+        "agent": "",
+        "price_value": null,
+        "price_display": ""
+      },
+      {
+        "year": "2014",
+        "status": "Listed for rent",
+        "title": "",
+        "details": "",
+        "date": "",
+        "agent": "",
+        "price_value": null,
+        "price_display": ""
+      },
+      {
+        "year": "2011",
+        "status": "Sold",
+        "title": "$557,000",
+        "details": "Sold 1 Feb 2011",
+        "date": "2011-02-01",
+        "agent": "",
+        "price_value": 557000,
+        "price_display": "$557,000"
+      }
+    ],
+    "pca_timeline_count": 6,
+    "rea_url": null,
+    "rea_history_events": [],
+    "rea_history_count": null
+  },
+  {
+    "pca_url": "https://www.property.com.au/nsw/lidcombe-2141/platform-st/75-pid-1355816",
+    "pca_final_url": "https://www.property.com.au/nsw/lidcombe-2141/platform-st/75-pid-1355816/",
+    "pca_html_bytes": 983415,
+    "pca_timeline_events": [
+      {
+        "year": "2026",
+        "status": "Sold",
+        "title": "",
+        "details": "14 Jun 2026 by Samaro Property - Camden",
+        "date": "2026-06-14",
+        "agent": "Samaro Property - Camden",
+        "price_value": null,
+        "price_display": ""
+      },
+      {
+        "year": "2026",
+        "status": "Listed for sale",
+        "title": "",
+        "details": "",
+        "date": "",
+        "agent": "",
+        "price_value": null,
+        "price_display": ""
+      }
+    ],
+    "pca_timeline_count": 2,
+    "rea_url": null,
+    "rea_history_events": [],
+    "rea_history_count": null
+  }
+]

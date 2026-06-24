@@ -1,0 +1,23 @@
+ * Serving Flask app 'web_dashboard.app'
+ * Debug mode: on
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:5050
+Press CTRL+C to quit
+ * Restarting with watchdog (windowsapi)
+ * Debugger is active!
+ * Debugger PIN: 112-186-487
+Exception in thread Thread-2:
+Traceback (most recent call last):
+  File "C:\Users\lehoa\AppData\Local\Programs\Python\Python310\lib\threading.py", line 1016, in _bootstrap_inner
+    self.run()
+  File "C:\Users\lehoa\AppData\Local\Programs\Python\Python310\lib\site-packages\watchdog\observers\api.py", line 213, in run
+    self.dispatch_events(self.event_queue)
+  File "C:\Users\lehoa\AppData\Local\Programs\Python\Python310\lib\site-packages\watchdog\observers\api.py", line 391, in dispatch_events
+    handler.dispatch(event)
+  File "C:\Users\lehoa\AppData\Local\Programs\Python\Python310\lib\site-packages\watchdog\events.py", line 365, in dispatch
+    super().dispatch(event)
+  File "C:\Users\lehoa\AppData\Local\Programs\Python\Python310\lib\site-packages\watchdog\events.py", line 216, in dispatch
+    self.on_any_event(event)
+  File "C:\Users\lehoa\Downloads\BypassAkamai\run_dashboard.py", line 107, in on_any_event
+    return base_handler.on_any_event(self, event)
+TypeError: WatchdogReloaderLoop.__init__.<locals>.EventHandler.on_any_event() takes 2 positional arguments but 3 were given

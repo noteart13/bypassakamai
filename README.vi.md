@@ -133,18 +133,12 @@ flowchart TD
 
 - Python **3.10+**
 - Google Chrome (được SeleniumBase tự quản lý)
-- Qdrant đang chạy (cục bộ hoặc qua Docker)
+- Qdrant đang chạy
 
 ### Các thư viện Python
 
 ```bash
 pip install seleniumbase qdrant-client beautifulsoup4 requests
-```
-
-### Khởi động Qdrant bằng Docker
-
-```bash
-docker run -d -p 6333:6333 -p 6334:6334 qdrant/qdrant
 ```
 
 ---
@@ -155,69 +149,9 @@ docker run -d -p 6333:6333 -p 6334:6334 qdrant/qdrant
 git clone <repo-url>
 cd BypassAkamai
 pip install seleniumbase qdrant-client beautifulsoup4 requests
-docker run -d -p 6333:6333 qdrant/qdrant
 ```
 
-### Chạy bằng Docker Compose
-
-Docker Compose đóng gói sẵn Python, Google Chrome, SeleniumBase và Qdrant. Người dùng chọn nơi lưu dữ liệu bằng biến `HOST_DATA_DIR`; thư mục này sẽ được mount vào `/data` trong container.
-
-**Linux/macOS:**
-```bash
-HOST_DATA_DIR=/path/to/realestate-data docker compose run --rm app collect --modes buy sold --states queensland --resume
-```
-
-**Windows PowerShell:**
-```powershell
-$env:HOST_DATA_DIR="C:\realestate-data"
-docker compose run --rm app collect --modes buy sold --states queensland --resume
-```
-
-Các command chính:
-
-```bash
-# Thu thập URL + địa chỉ, lưu JSONL + Qdrant
-docker compose run --rm app collect --modes buy rent sold --states new-south-wales victoria --resume
-
-# Tải HTML thô từ Qdrant
-docker compose run --rm app download-html --modes buy --states new-south-wales --resume --keep-going
-
-# Export snapshot Qdrant ra /data
-docker compose run --rm app qdrant-snapshot
-
-# Restore snapshot từ /data vào Qdrant
-docker compose run --rm app qdrant-restore /data/PropertyAddress.snapshot
-```
-
-Mặc định wrapper Docker tự thêm:
-
-```text
---qdrant-url http://qdrant:6333
---collection PropertyAddress
---output /data/realestate_property_addresses.jsonl
---checkpoint /data/realestate_bucket_checkpoint.json
---debug-html-dir /data/realestate_debug_html_buckets
---output-dir /data/qdrant_raw_html_by_address
-```
-
-Để chạy Chrome ở chế độ headed trong virtual display, set `BROWSER_DISPLAY=xvfb` và truyền `--headed`:
-
-```bash
-BROWSER_DISPLAY=xvfb docker compose run --rm app collect --headed --modes buy --states queensland --max-pages 2 --limit 50
-```
-
-Windows PowerShell:
-
-```powershell
-$env:BROWSER_DISPLAY="xvfb"
-docker compose run --rm app collect --headed --modes buy --states queensland --max-pages 2 --limit 50
-```
-
-Nếu có proxy hợp lệ, truyền rõ bằng `--proxy`:
-
-```bash
-docker compose run --rm app collect --proxy http://user:pass@host:port --modes buy --states queensland
-```
+Đảm bảo Qdrant đang chạy ở `http://localhost:6333` trước khi chạy các lệnh có ghi vào Qdrant.
 
 ---
 
@@ -359,12 +293,6 @@ python property_com_au_sold_html_selenium.py \
   --keep-going
 ```
 
-Docker:
-
-```bash
-docker compose run --rm app collect-property-sold-html --resume --skip-access-challenges --keep-going
-```
-
 ---
 
 ### Bước 3 – Tải HTML thô từ danh sách Qdrant
@@ -467,38 +395,6 @@ BypassAkamai/
 | `--restart-every` | `100` | Khởi động lại trình duyệt sau N URL |
 | `--delay` | `1.0` | Nghỉ giữa các yêu cầu (giây) |
 | `--challenge-wait` | `0` | Chờ giải phóng chặn (giây) |
-
----
-
-## Khắc phục lỗi thường gặp
-
-### Docker chạy nhưng `Saved 0 unique property address records`
-
-Log thường gặp:
-
-```text
-Access challenge detected; waiting up to 60.0s
-Skip: realestate.com.au returned an access challenge instead of listings...
-Saved 0 unique property address records
-```
-
-Ý nghĩa:
-
-- Docker, Chrome và Qdrant vẫn đang chạy.
-- Website trả về trang access challenge thay vì HTML danh sách listing.
-- `--headed`, `--challenge-wait`, `--skip-access-challenges` chỉ giúp chờ hoặc bỏ qua trang bị chặn; không đảm bảo lấy được dữ liệu.
-- Cảnh báo version Qdrant là cảnh báo phụ, không phải nguyên nhân làm `Saved 0`.
-
-Thử chạy chậm hơn bằng trình duyệt headed qua Xvfb:
-
-```powershell
-$env:BROWSER_DISPLAY="xvfb"
-docker compose run --rm app collect --headed --modes buy --states queensland --max-pages 2 --limit 50 --resume --challenge-wait 60 --skip-access-challenges --delay 8
-```
-
-Nếu vẫn `Saved 0`, môi trường Docker/browser/network hiện tại đang bị challenge. Nên dùng nguồn dữ liệu/phiên truy cập được uỷ quyền, chạy từ môi trường mạng/trình duyệt được phép, hoặc giảm áp lực crawl thêm.
-
----
 
 ## Các tính năng nổi bật
 

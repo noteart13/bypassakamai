@@ -133,18 +133,12 @@ flowchart TD
 
 - Python **3.10+**
 - Google Chrome (managed automatically by SeleniumBase)
-- A running Qdrant instance (local or via Docker)
+- A running Qdrant instance
 
 ### Python packages
 
 ```bash
 pip install seleniumbase qdrant-client beautifulsoup4 requests
-```
-
-### Start Qdrant with Docker
-
-```bash
-docker run -d -p 6333:6333 -p 6334:6334 qdrant/qdrant
 ```
 
 ---
@@ -155,60 +149,9 @@ docker run -d -p 6333:6333 -p 6334:6334 qdrant/qdrant
 git clone <repo-url>
 cd BypassAkamai
 pip install seleniumbase qdrant-client beautifulsoup4 requests
-docker run -d -p 6333:6333 qdrant/qdrant
 ```
 
-### Docker Compose
-
-Docker Compose packages Python, Google Chrome, SeleniumBase, and Qdrant. Set `HOST_DATA_DIR` to choose where output is stored on the host; it is mounted as `/data` inside the app container.
-
-**Linux/macOS:**
-```bash
-HOST_DATA_DIR=/path/to/realestate-data docker compose run --rm app collect --modes buy sold --states queensland --resume
-```
-
-**Windows PowerShell:**
-```powershell
-$env:HOST_DATA_DIR="C:\realestate-data"
-docker compose run --rm app collect --modes buy sold --states queensland --resume
-```
-
-Main commands:
-
-```bash
-# Collect URL/address records into JSONL + Qdrant
-docker compose run --rm app collect --modes buy rent sold --states new-south-wales victoria --resume
-
-# Download raw HTML from Qdrant
-docker compose run --rm app download-html --modes buy --states new-south-wales --resume --keep-going
-
-# Export a Qdrant snapshot into /data
-docker compose run --rm app qdrant-snapshot
-
-# Restore a snapshot from /data into Qdrant
-docker compose run --rm app qdrant-restore /data/PropertyAddress.snapshot
-```
-
-The Docker wrapper automatically adds the internal Qdrant URL, collection, and `/data` output paths.
-
-To run Chrome in headed mode inside a virtual display, set `BROWSER_DISPLAY=xvfb` and pass `--headed`:
-
-```bash
-BROWSER_DISPLAY=xvfb docker compose run --rm app collect --headed --modes buy --states queensland --max-pages 2 --limit 50
-```
-
-Windows PowerShell:
-
-```powershell
-$env:BROWSER_DISPLAY="xvfb"
-docker compose run --rm app collect --headed --modes buy --states queensland --max-pages 2 --limit 50
-```
-
-If you have an authorised proxy, pass it explicitly:
-
-```bash
-docker compose run --rm app collect --proxy http://user:pass@host:port --modes buy --states queensland
-```
+Make sure Qdrant is running at `http://localhost:6333` before running commands that write to Qdrant.
 
 ---
 
@@ -350,12 +293,6 @@ python property_com_au_sold_html_selenium.py \
   --keep-going
 ```
 
-Docker:
-
-```bash
-docker compose run --rm app collect-property-sold-html --resume --skip-access-challenges --keep-going
-```
-
 ---
 
 ### Step 3 – Download Raw HTML from Qdrant
@@ -458,38 +395,6 @@ BypassAkamai/
 | `--restart-every` | `100` | Restart browser after every N URLs |
 | `--delay` | `1.0` | Seconds between requests |
 | `--challenge-wait` | `0` | Seconds to wait for challenge to clear |
-
----
-
-## Troubleshooting
-
-### Docker runs, but `Saved 0 unique property address records`
-
-Example log:
-
-```text
-Access challenge detected; waiting up to 60.0s
-Skip: realestate.com.au returned an access challenge instead of listings...
-Saved 0 unique property address records
-```
-
-Meaning:
-
-- Docker, Chrome, and Qdrant are running.
-- The target site returned an access-challenge page instead of listing HTML.
-- `--headed`, `--challenge-wait`, and `--skip-access-challenges` can wait/skip, but they do not guarantee access.
-- The Qdrant version warning is non-fatal; it is not the reason records are `0`.
-
-Try a slower headed run with Xvfb:
-
-```powershell
-$env:BROWSER_DISPLAY="xvfb"
-docker compose run --rm app collect --headed --modes buy --states queensland --max-pages 2 --limit 50 --resume --challenge-wait 60 --skip-access-challenges --delay 8
-```
-
-If it still saves `0`, the current Docker/browser/network environment is being challenged. Use an authorised data source, run from a network/browser session that is allowed, or reduce crawl pressure further.
-
----
 
 ## Features
 

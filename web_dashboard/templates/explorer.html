@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero compact">
+  <div>
+    <p class="eyebrow">Explorer</p>
+    <h2>Structured record lookup</h2>
+  </div>
+</section>
+
+<section class="panel">
+  <form method="get" class="filter-bar">
+    <select name="profile">
+      {% for item in all_profiles %}
+      <option value="{{ item.key }}" {% if item.key == profile.key %}selected{% endif %}>{{ item.name }}</option>
+      {% endfor %}
+    </select>
+    <input type="text" name="q" value="{{ filters.get('q', '') }}" placeholder="Search address, URL, listing key">
+    <input type="text" name="state" value="{{ filters.get('state', '') }}" placeholder="state slug">
+    <input type="text" name="mode" value="{{ filters.get('mode', '') }}" placeholder="mode/status">
+    <input type="text" name="suburb" value="{{ filters.get('suburb', '') }}" placeholder="suburb">
+    <input type="text" name="postcode" value="{{ filters.get('postcode', '') }}" placeholder="postcode">
+    <button class="button" type="submit">Filter</button>
+  </form>
+
+  <div class="record-list">
+    {% for record in records %}
+    <article class="record-card">
+      <strong>{{ record.address or record.url }}</strong>
+      <p class="subtle">{{ record.url }}</p>
+      <p>{{ record.state_slug or record.state_code }} | {{ record.status or record.mode or record.listing_type }}</p>
+      <div class="record-links">
+        {% if record.url %}<a href="{{ record.url }}" target="_blank" rel="noreferrer">Source URL</a>{% endif %}
+        {% if record.rea_url %}<a href="{{ record.rea_url }}" target="_blank" rel="noreferrer">REA URL</a>{% endif %}
+        {% if record._html_path %}<a href="{{ url_for('open_file') }}?path={{ record._html_path }}" target="_blank" rel="noreferrer">HTML File</a>{% endif %}
+      </div>
+    </article>
+    {% else %}
+    <p class="subtle">No records matched.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

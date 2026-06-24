@@ -1,0 +1,37 @@
+{
+  "property_url": "https://www.property.com.au/vic/caulfield-south-3162/pearce-st/17-pid-3817658",
+  "rea_url": "https://www.realestate.com.au/sold/property-house-vic-caulfield+south-150954948",
+  "checked_at": "2026-06-18T05:01:25+00:00",
+  "pca_final_url": "https://www.property.com.au/vic/caulfield-south-3162/pearce-st/17-pid-3817658/",
+  "pca_html_length": 979530,
+  "pca_challenge": true,
+  "pca_property_signals": true,
+  "pca_signals": {
+    "heading_sale_history": 0,
+    "heading_previously_sold": 0,
+    "heading_past_sales": 0,
+    "heading_property_history": 0,
+    "json_soldEvents": 0,
+    "json_saleHistory": 0,
+    "json_salesHistory": 0,
+    "json_pastSales": 0,
+    "json_previousSales": 0,
+    "json_history": 0
+  },
+  "pca_date_price_rows": 237,
+  "rea_final_url": "https://www.realestate.com.au/sold/property-house-vic-caulfield+south-150954948",
+  "rea_html_length": 1029195,
+  "rea_challenge": false,
+  "rea_property_signals": true,
+  "rea_signals": {
+    "heading_sale_history": 0,
+    "heading_property_history": 2,
+    "json_saleHistory": 0,
+    "json_salesHistory": 0,
+    "json_pastSales": 0,
+    "json_previousSales": 0,
+    "json_propertyHistory": 0,
+    "json_saleEvents": 0
+  },
+  "rea_date_price_rows": 8
+}

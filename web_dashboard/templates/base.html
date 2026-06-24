@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>BypassAkamai Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='20260621-responsive-100-zoom-v2') }}">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="app-sidebar">
+        <a class="brand" href="{{ url_for('dashboard') }}" aria-label="BypassAkamai dashboard">
+          <span class="brand-mark">
+            <svg viewBox="0 0 28 28" aria-hidden="true">
+              <path d="M14 2.5 24.4 8.4v11.2L14 25.5 3.6 19.6V8.4L14 2.5Z" fill="currentColor" opacity=".26"></path>
+              <path d="M14 6.4 20.9 10.2v7.6L14 21.6l-6.9-3.8v-7.6L14 6.4Z" fill="currentColor"></path>
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <strong>BypassAkamai</strong>
+            <span>Real-estate data cloud</span>
+          </span>
+        </a>
+
+        <nav class="nav" aria-label="Primary navigation">
+          <a class="nav-item {% if request.endpoint == 'dashboard' and not request.args.get('section') %}active{% endif %}" href="{{ url_for('dashboard') }}">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 13h7V4H4v9Zm0 7h7v-5H4v5Zm9 0h7v-9h-7v9Zm0-16v5h7V4h-7Z"></path></svg>
+            </span>
+            <span>Overview</span>
+          </a>
+          <a class="nav-item" href="{{ url_for('dashboard') }}#active-scrapers">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93Zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39Z"></path></svg>
+            </span>
+            <span>Active Scrapers</span>
+          </a>
+          <a class="nav-item" href="{{ url_for('dashboard') }}#qdrant-collections">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3c4.42 0 8 1.34 8 3v12c0 1.66-3.58 3-8 3s-8-1.34-8-3V6c0-1.66 3.58-3 8-3Zm0 2c-3.76 0-6 .98-6 1s2.24 1 6 1 6-.98 6-1-2.24-1-6-1Zm0 5c-2.35 0-4.44-.38-6-1.02V12c0 .02 2.24 1 6 1s6-.98 6-1V8.98C16.44 9.62 14.35 10 12 10Zm0 5c-2.35 0-4.44-.38-6-1.02V18c0 .02 2.24 1 6 1s6-.98 6-1v-4.02C16.44 14.62 14.35 15 12 15Z"></path></svg>
+            </span>
+            <span>Qdrant Collections</span>
+          </a>
+          <a class="nav-item" href="{{ url_for('dashboard') }}#data-distribution">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 19h14v2H5v-2Zm1-3h3V7H6v9Zm5 0h3V3h-3v13Zm5 0h3v-6h-3v6Z"></path></svg>
+            </span>
+            <span>Data Distribution</span>
+          </a>
+          <a class="nav-item" href="{{ url_for('dashboard') }}#analytics">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2ZM9 17H7v-7h2v7Zm4 0h-2V7h2v10Zm4 0h-2v-4h2v4Z"></path></svg>
+            </span>
+            <span>REA Analytics</span>
+          </a>
+          <a class="nav-item" href="{{ url_for('dashboard') }}#pca-analytics">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2ZM9 17H7v-7h2v7Zm4 0h-2V7h2v10Zm4 0h-2v-4h2v4Z"></path></svg>
+            </span>
+            <span>PCA Analytics</span>
+          </a>
+          <a class="nav-item" href="{{ url_for('dashboard') }}#datasets">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 6h16v2H4V6Zm0 5h16v2H4v-2Zm0 5h10v2H4v-2Z"></path></svg>
+            </span>
+            <span>Dataset Management</span>
+          </a>
+          <a class="nav-item" href="{{ url_for('dashboard') }}#system-health">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2Zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8Zm-1-13h2v6h-2V7Zm0 8h2v2h-2v-2Z"></path></svg>
+            </span>
+            <span>System Health</span>
+          </a>
+          <a class="nav-item" href="{{ url_for('job_history') }}">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M5 5h14v2H5V5Zm0 6h14v2H5v-2Zm0 6h10v2H5v-2Z"></path></svg>
+            </span>
+            <span>Job History</span>
+          </a>
+          <a class="nav-item" href="{{ url_for('explorer_index') }}">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3c4.42 0 8 1.34 8 3v12c0 1.66-3.58 3-8 3s-8-1.34-8-3V6c0-1.66 3.58-3 8-3Zm0 2c-3.76 0-6 .98-6 1s2.24 1 6 1 6-.98 6-1-2.24-1-6-1Zm0 5c-2.35 0-4.44-.38-6-1.02V12c0 .02 2.24 1 6 1s6-.98 6-1V8.98C16.44 9.62 14.35 10 12 10Zm0 5c-2.35 0-4.44-.38-6-1.02V18c0 .02 2.24 1 6 1s6-.98 6-1v-4.02C16.44 14.62 14.35 15 12 15Z"></path></svg>
+            </span>
+            <span>Data Explorer</span>
+          </a>
+        </nav>
+
+        {% if active_job %}
+        <div class="sidebar-live-card">
+          <span class="live-dot"></span>
+          <p>Active collection</p>
+          <strong>{{ active_job.profile_name }}</strong>
+          <span>{{ active_job.status }}</span>
+          <a class="button button-secondary button-small" href="{{ url_for('job_detail', job_id=active_job.job_id) }}">View Details</a>
+        </div>
+        {% endif %}
+      </aside>
+
+      <section class="workbench-shell">
+        <main class="main-shell">
+          <header class="topbar">
+          <button class="icon-button mobile-sidebar-toggle" type="button" aria-label="Toggle navigation" data-sidebar-toggle>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v2H4V6Zm0 5h16v2H4v-2Zm0 5h16v2H4v-2Z"></path></svg>
+          </button>
+          <div class="topbar-title">
+            <span class="eyebrow">Control Plane</span>
+            <h1>{% block page_title %}Quick Run{% endblock %}</h1>
+          </div>
+          <div class="topbar-actions">
+            <div class="system-badge" data-system-status>
+              <span class="live-dot"></span>
+              <span>{% if active_job %}Collecting{% else %}Operational{% endif %}</span>
+            </div>
+            <div class="topbar-search">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20.7 19.3-4.1-4.1a7 7 0 1 0-1.4 1.4l4.1 4.1 1.4-1.4ZM5 11a5 5 0 1 1 10 0A5 5 0 0 1 5 11Z"></path></svg>
+              <input type="search" placeholder="Search datasets, jobs, records">
+            </div>
+            <button class="icon-button" type="button" aria-label="System theme">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z"></path></svg>
+            </button>
+            <button class="icon-button" type="button" aria-label="Notifications">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16v-5a6 6 0 0 0-5-5.91V3h-2v2.09A6 6 0 0 0 6 11v5l-2 2v1h16v-1l-2-2Zm-8 4h4a2 2 0 0 1-4 0Z"></path></svg>
+            </button>
+            <div class="user-chip" aria-label="Current user">
+              <span>LA</span>
+              <strong>Operator</strong>
+            </div>
+          </div>
+          </header>
+
+          <div class="page-content">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% if messages %}
+                <div class="flash-stack">
+                  {% for category, message in messages %}
+                    <div class="flash {{ category }}">{{ message }}</div>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            {% endwith %}
+            {% block content %}{% endblock %}
+          </div>
+        </main>
+
+        <aside class="process-rail" aria-label="Running processes and logs">
+          <div class="process-rail-inner">
+            <div class="process-header">
+              <div>
+                <span class="eyebrow">Running Processes</span>
+                <h2>Task Monitor</h2>
+              </div>
+              <span class="status-pill {% if process_panel.active_job %}green{% else %}cyan{% endif %}" data-process-status>
+                {{ process_panel.status }}
+              </span>
+            </div>
+
+            <div class="process-summary">
+              <div>
+                <span>Active</span>
+                <strong data-process-field="active_count">{{ process_panel.active_count }}</strong>
+              </div>
+              <div>
+                <span>Completion</span>
+                <strong><span data-process-progress="completion_percent">{{ process_panel.active_progress.completion_percent }}</span>%</strong>
+              </div>
+              <div>
+                <span>Qdrant</span>
+                <strong data-process-progress="records_stored">{{ process_panel.active_progress.records_stored }}</strong>
+              </div>
+            </div>
+
+            <section class="process-card">
+              <div class="process-card-title">
+                <span class="live-dot"></span>
+                <strong data-process-job-name>{{ process_panel.active_job.display_name or process_panel.active_job.profile_name if process_panel.active_job else "No active collection" }}</strong>
+              </div>
+              <div class="process-overview-grid">
+                <div>
+                  <span>Source Website</span>
+                  <strong data-process-progress="source_website">{{ process_panel.active_progress.source_website or "n/a" }}</strong>
+                </div>
+                <div>
+                  <span>State / Region</span>
+                  <strong data-process-progress="state_label">{{ process_panel.active_progress.state_label or "n/a" }}</strong>
+                </div>
+                <div>
+                  <span>Category</span>
+                  <strong data-process-progress="category_label">{{ process_panel.active_progress.category_label or "n/a" }}</strong>
+                </div>
+                <div>
+                  <span>Qdrant Collection</span>
+                  <strong data-process-progress="target_collection">{{ process_panel.active_progress.target_collection or "n/a" }}</strong>
+                </div>
+              </div>
+              <div class="process-progress-block">
+                <div class="process-progress-copy">
+                  <span data-process-progress="crawl_target_label">{{ process_panel.active_progress.crawl_target_label or "Target data on website" }}</span>
+                  <strong>
+                    <span data-process-progress="processed_count">{{ "{:,}".format(process_panel.active_progress.processed_count or 0) }}</span>
+                    /
+                    <span data-process-progress="global_target_count">{{ "{:,}".format(process_panel.active_progress.global_target_count or 0) }}</span>
+                  </strong>
+                </div>
+                <div class="process-meter"><span data-process-meter style="width: {{ process_panel.active_progress.completion_percent or 0 }}%"></span></div>
+                <div class="process-progress-meta">
+                  <span><span data-process-progress="completion_percent">{{ process_panel.active_progress.completion_percent or 0 }}</span>% complete</span>
+                  <span><span data-process-progress="remaining_count">{{ "{:,}".format(process_panel.active_progress.remaining_count or 0) }}</span> remaining</span>
+                </div>
+                <p class="process-target-source">Target source: <span data-process-progress="target_source">{{ process_panel.active_progress.target_source or "not detected yet" }}</span></p>
+              </div>
+              <div class="process-progress-breakdown">
+                <div>
+                  <span>Global target</span>
+                  <strong data-process-progress="global_target_count">{{ "{:,}".format(process_panel.active_progress.global_target_count or 0) }}</strong>
+                </div>
+                <div>
+                  <span>Stored in Qdrant</span>
+                  <strong data-process-progress="qdrant_collection_count">{{ "{:,}".format(process_panel.active_progress.qdrant_collection_count or 0) }}</strong>
+                </div>
+                <div>
+                  <span>Current bucket target</span>
+                  <strong data-process-progress="current_bucket_target_count">{{ "{:,}".format(process_panel.active_progress.current_bucket_target_count or 0) }}</strong>
+                </div>
+                <div>
+                  <span>Local JSONL saved</span>
+                  <strong data-process-progress="local_saved_count">{{ "{:,}".format(process_panel.active_progress.local_saved_count or 0) }}</strong>
+                </div>
+              </div>
+              <dl class="process-facts">
+                <div><dt>Status</dt><dd data-process-job-status>{{ process_panel.active_job.status if process_panel.active_job else "Idle" }}</dd></div>
+                <div><dt>Current state</dt><dd data-process-progress="current_state">{{ process_panel.active_progress.current_state or "n/a" }}</dd></div>
+                <div><dt>Location</dt><dd data-process-progress="current_suburb_postcode">{{ process_panel.active_progress.current_suburb_postcode or "n/a" }}</dd></div>
+                <div><dt>Page</dt><dd data-process-progress="current_page">{{ process_panel.active_progress.current_page or "n/a" }}</dd></div>
+                <div><dt>Stored</dt><dd><strong data-process-progress="qdrant_collection_count">{{ process_panel.active_progress.qdrant_collection_count or 0 }}</strong> record</dd></div>
+                <div><dt>Collection</dt><dd><code data-process-progress="target_collection">{{ process_panel.active_progress.target_collection or "n/a" }}</code></dd></div>
+                <div><dt>Started</dt><dd data-process-started>{{ format_dashboard_time(process_panel.active_job.started_at) if process_panel.active_job else "n/a" }}</dd></div>
+                <div><dt>ETA</dt><dd data-process-progress="eta">{{ process_panel.active_progress.eta or "n/a" }}</dd></div>
+                <div><dt>Failures</dt><dd data-process-progress="failed_count">{{ process_panel.active_progress.failed_count }}</dd></div>
+                <div><dt>Qdrant</dt><dd data-process-progress="qdrant_sync_status">{{ process_panel.active_progress.qdrant_sync_status or "n/a" }}</dd></div>
+              </dl>
+              {% if process_panel.active_job %}
+              <div class="process-actions">
+                <a class="button button-secondary button-small" data-process-detail-link href="{{ url_for('job_detail', job_id=process_panel.active_job.job_id) }}">Details</a>
+                <form method="post" action="{{ url_for('stop_job') }}">
+                  <button class="button button-danger button-small" type="submit">Stop</button>
+                </form>
+              </div>
+              {% else %}
+              <div class="process-actions">
+                <a class="button button-secondary button-small" data-process-detail-link href="{{ url_for('dashboard') }}#settings">Start task</a>
+              </div>
+              {% endif %}
+            </section>
+
+            <section class="process-card process-log-card">
+              <div class="process-card-title">
+                <strong>Live logs</strong>
+                <span data-process-log-count>{{ process_panel.active_log_lines | length }} lines</span>
+              </div>
+              <pre class="process-log" data-process-log>{% if process_panel.active_log_lines %}{% for line in process_panel.active_log_lines[-14:] %}{{ line }}
+{% endfor %}{% else %}No active log stream.{% endif %}</pre>
+            </section>
+
+            <section class="process-card">
+              <div class="process-card-title">
+                <strong>Recent jobs</strong>
+              </div>
+              <div class="process-job-list" data-process-recent-jobs>
+                {% for job in process_panel.recent_jobs %}
+                <a href="{{ url_for('job_detail', job_id=job.job_id) }}">
+                  <span>{{ job.profile_name }}</span>
+                  <strong>{{ job.status }}</strong>
+                </a>
+                {% else %}
+                <p class="subtle">No jobs yet.</p>
+                {% endfor %}
+              </div>
+            </section>
+          </div>
+        </aside>
+      </section>
+    </div>
+    <script>
+      const sidebarToggle = document.querySelector("[data-sidebar-toggle]");
+      const sidebar = document.getElementById("app-sidebar");
+      if (sidebarToggle && sidebar) {
+        sidebarToggle.addEventListener("click", () => sidebar.classList.toggle("is-open"));
+      }
+
+      const processEscape = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[char]));
+      const processNumber = (value) => new Intl.NumberFormat().format(Number(value || 0));
+      const processDate = (value) => {
+        if (!value) return "n/a";
+        const dotNetMatch = String(value).match(/^\/Date\((\d+)\)\/$/);
+        const parsed = dotNetMatch ? new Date(Number(dotNetMatch[1])) : new Date(value);
+        return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString();
+      };
+      const processProgressFormats = {
+        target_count: processNumber,
+        global_target_count: processNumber,
+        current_bucket_target_count: processNumber,
+        processed_count: processNumber,
+        local_saved_count: processNumber,
+        remaining_count: processNumber,
+        records_stored: processNumber,
+        qdrant_collection_count: processNumber,
+        qdrant_inserted: processNumber,
+        completion_percent: (value) => Number(value || 0).toFixed(2).replace(/\.00$/, ""),
+      };
+
+      async function refreshProcessRail() {
+        const response = await fetch("{{ url_for('process_panel_state') }}", { cache: "no-store" });
+        if (!response.ok) return;
+        const payload = await response.json();
+        const activeJob = payload.active_job;
+        const progress = payload.active_progress || {};
+        const statusNode = document.querySelector("[data-process-status]");
+        if (statusNode) {
+          statusNode.textContent = payload.status;
+          statusNode.classList.toggle("green", Boolean(activeJob));
+          statusNode.classList.toggle("cyan", !activeJob);
+        }
+        document.querySelectorAll("[data-process-field='active_count']").forEach((node) => node.textContent = payload.active_count || 0);
+        document.querySelectorAll("[data-process-field='queue_depth']").forEach((node) => node.textContent = payload.queue_depth || 0);
+        document.querySelectorAll("[data-process-job-name]").forEach((node) => node.textContent = activeJob ? (activeJob.display_name || activeJob.profile_name) : "No active collection");
+        document.querySelectorAll("[data-process-job-status]").forEach((node) => node.textContent = activeJob ? activeJob.status : "Idle");
+        for (const [key, value] of Object.entries(progress)) {
+          if (key === "last_checkpoint") continue;
+          document.querySelectorAll(`[data-process-progress='${key}']`).forEach((node) => {
+            const formatter = processProgressFormats[key];
+            node.textContent = value === null || value === "" ? "n/a" : (formatter ? formatter(value) : value);
+          });
+        }
+        const meter = document.querySelector("[data-process-meter]");
+        if (meter) meter.style.width = `${Math.min(100, Math.max(0, Number(progress.completion_percent || 0)))}%`;
+        document.querySelectorAll("[data-process-started]").forEach((node) => {
+          node.textContent = activeJob && activeJob.started_at ? processDate(activeJob.started_at) : "n/a";
+        });
+        const logNode = document.querySelector("[data-process-log]");
+        const logCount = document.querySelector("[data-process-log-count]");
+        const lines = payload.active_log_lines || [];
+        if (logNode) logNode.textContent = lines.length ? lines.slice(-14).join("\n") : "No active log stream.";
+        if (logCount) logCount.textContent = `${lines.length} lines`;
+        const recentNode = document.querySelector("[data-process-recent-jobs]");
+        if (recentNode) {
+          recentNode.innerHTML = (payload.recent_jobs || []).length
+            ? payload.recent_jobs.map((job) => `<a href="/jobs/${processEscape(job.job_id)}"><span>${processEscape(job.profile_name)}</span><strong>${processEscape(job.status)}</strong></a>`).join("")
+            : '<p class="subtle">No jobs yet.</p>';
+        }
+      }
+      window.setInterval(refreshProcessRail, 3000);
+    </script>
+  </body>
+</html>

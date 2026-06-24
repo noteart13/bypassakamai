@@ -32,7 +32,7 @@ STATE_CODES = {
     "ACT": "australian-capital-territory",
 }
 
-MODES = {"buy", "sold", "rent"}
+MODES = {"buy", "sold", "rent", "for_sale", "for_rent"}
 
 
 @dataclass(frozen=True)
@@ -74,11 +74,17 @@ def filename_slug(value: str, max_length: int = 150) -> str:
 
 def infer_mode(payload: dict) -> str:
     mode = clean_text(payload.get("mode") or payload.get("listing_type") or payload.get("status")).lower()
+    if mode in {"for sale", "for-sale", "forsale"}:
+        mode = "for_sale"
+    elif mode in {"for rent", "for-rent", "forrent"}:
+        mode = "for_rent"
     if mode in MODES:
         return mode
     url = clean_text(payload.get("url")).lower()
     if "/sold/" in url:
         return "sold"
+    if payload.get("status") == "FOR_SALE":
+        return "for_sale"
     return "unknown"
 
 
@@ -164,6 +170,44 @@ def iter_qdrant_targets(args):
 def output_path_for_target(output_dir: Path, target: ListingTarget) -> Path:
     address_slug = filename_slug(target.address)
     return output_dir / target.mode / target.state_slug / f"{address_slug}-{target.listing_id}.html"
+
+
+def gcs_blob_name_for_target(prefix: str, target: ListingTarget) -> str:
+    address_slug = filename_slug(target.address)
+    parts = [
+        clean_text(prefix).strip("/"),
+        target.mode,
+        target.state_slug,
+        f"{address_slug}-{target.listing_id}.html",
+    ]
+    return "/".join(part for part in parts if part)
+
+
+class GcsHtmlSink:
+    def __init__(self, bucket_name: str, prefix: str = "") -> None:
+        try:
+            from google.cloud import storage
+        except ImportError as exc:
+            raise RuntimeError(
+                "Missing google-cloud-storage. Install with: python -m pip install google-cloud-storage"
+            ) from exc
+
+        self.bucket_name = bucket_name
+        self.prefix = prefix
+        self.client = storage.Client()
+        self.bucket = self.client.bucket(bucket_name)
+
+    def blob_name(self, target: ListingTarget) -> str:
+        return gcs_blob_name_for_target(self.prefix, target)
+
+    def exists(self, target: ListingTarget) -> bool:
+        return self.bucket.blob(self.blob_name(target)).exists(self.client)
+
+    def upload_html(self, target: ListingTarget, html_text: str) -> str:
+        blob_name = self.blob_name(target)
+        blob = self.bucket.blob(blob_name)
+        blob.upload_from_string(html_text, content_type="text/html; charset=utf-8")
+        return f"gs://{self.bucket_name}/{blob_name}"
 
 
 def looks_like_access_challenge(html: str) -> bool:
@@ -280,6 +324,7 @@ def write_manifest_row(manifest_path: Path, row: dict, include_header: bool) -> 
                 "address",
                 "url",
                 "html_path",
+                "gcs_uri",
                 "status",
             ],
         )
@@ -292,6 +337,7 @@ def export(args) -> int:
     output_dir = Path(args.output_dir)
     manifest_path = output_dir / "manifest.csv"
     manifest_needs_header = not manifest_path.exists() or not args.resume
+    gcs_sink = GcsHtmlSink(args.gcs_bucket, args.gcs_prefix) if args.gcs_bucket else None
 
     if not args.resume and manifest_path.exists():
         manifest_path.unlink()
@@ -311,16 +357,21 @@ def export(args) -> int:
     ) as fetcher:
         for target in iter_qdrant_targets(args):
             html_path = output_path_for_target(output_dir, target)
-            if args.resume and html_path.exists():
+            gcs_exists = gcs_sink.exists(target) if args.resume and gcs_sink else False
+            if args.resume and (html_path.exists() or gcs_exists):
                 skipped += 1
                 continue
 
             print(f"[{target.mode}/{target.state_slug}] {target.listing_id} {target.url}", flush=True)
             status = "saved"
+            gcs_uri = ""
             try:
                 html_text = fetcher.fetch(target.url)
-                html_path.parent.mkdir(parents=True, exist_ok=True)
-                html_path.write_text(html_text, encoding="utf-8")
+                if not args.gcs_only:
+                    html_path.parent.mkdir(parents=True, exist_ok=True)
+                    html_path.write_text(html_text, encoding="utf-8")
+                if gcs_sink:
+                    gcs_uri = gcs_sink.upload_html(target, html_text)
                 saved += 1
                 if looks_like_access_challenge(html_text):
                     status = "challenge"
@@ -340,7 +391,8 @@ def export(args) -> int:
                     "listing_id": target.listing_id,
                     "address": target.address,
                     "url": target.url,
-                    "html_path": str(html_path),
+                    "html_path": "" if args.gcs_only else str(html_path),
+                    "gcs_uri": gcs_uri,
                     "status": status,
                 },
                 manifest_needs_header,
@@ -366,7 +418,7 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=500)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--urls", nargs="+", default=None, help="Only export these exact listing URLs from Qdrant.")
-    parser.add_argument("--modes", nargs="+", choices=["buy", "sold", "rent"], default=None)
+    parser.add_argument("--modes", nargs="+", choices=["buy", "sold", "rent", "for_sale", "for_rent"], default=None)
     parser.add_argument("--states", nargs="+", default=None, help="State slugs, e.g. new-south-wales queensland")
     parser.add_argument("--skip-unknown", action="store_true")
     parser.add_argument("--resume", action="store_true", help="Skip files that already exist.")
@@ -380,6 +432,9 @@ def main() -> None:
     parser.add_argument("--restart-every", type=int, default=100, help="Restart browser after this many processed URLs.")
     parser.add_argument("--delay", type=float, default=1.0)
     parser.add_argument("--keep-going", action="store_true", help="Continue after failed URLs.")
+    parser.add_argument("--gcs-bucket", default=None, help="Upload fetched HTML to this Google Cloud Storage bucket.")
+    parser.add_argument("--gcs-prefix", default="", help="Optional GCS object prefix, e.g. property-com-au/raw-html.")
+    parser.add_argument("--gcs-only", action="store_true", help="Upload HTML to GCS without writing local HTML files.")
     args = parser.parse_args()
 
     export(args)

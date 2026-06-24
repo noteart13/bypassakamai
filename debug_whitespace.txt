@@ -1,0 +1,1 @@
+b'str\r\n\r\n\r\n@dataclass(frozen=True)\r\nclass SoldIndexRecord:\r\n    url: str\r\n    address: str\r\n    status: str\r\n    state_slu'

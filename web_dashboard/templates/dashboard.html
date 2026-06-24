@@ -1,0 +1,456 @@
+{% extends "base.html" %}
+{% block page_title %}Quick Run{% endblock %}
+{% block content %}
+{% set lead_summary = summaries[0] if summaries else none %}
+
+<section class="hero-dashboard">
+  <div class="hero-copy">
+    <span class="eyebrow">Real-time Collection Suite</span>
+    <h2>Collection Command Center for Property Data.</h2>
+    <p>Launch crawlers, monitor live progress, and read dataset health without digging through logs.</p>
+  </div>
+  <div class="hero-metrics">
+    <article>
+      <span>Running Jobs</span>
+      <strong data-live-system="active_jobs">{{ page_model.active_count }}</strong>
+      <small>{% if active_job %}1 Collection Online{% else %}Queue Idle{% endif %}</small>
+    </article>
+    <article>
+      <span>Total Records</span>
+      <strong data-live-system="total_records">{{ "{:,}".format(page_model.total_records) }}</strong>
+      <small>{% if page_model.qdrant_available %}Live From Qdrant{% else %}Local Fallback{% endif %}</small>
+    </article>
+    <article>
+      <span>Quality Score</span>
+      <strong data-live-system="quality_score">{{ "%.1f"|format(page_model.quality_score) }}%</strong>
+      <small>Based On Failed Row Ratio</small>
+    </article>
+  </div>
+</section>
+
+<section class="dashboard-grid">
+  <article class="panel quick-run-panel" id="active-scrapers">
+    <div class="panel-heading">
+      <div>
+        <span class="eyebrow">Quick Run</span>
+        <h3>Collection Launcher</h3>
+      </div>
+      <span class="status-pill cyan">Validated Profile</span>
+    </div>
+
+    <form method="post" action="{{ url_for('quick_launch') }}" class="launch-form" data-launch-form>
+      <div class="form-grid">
+        <label class="field">
+          <span>Site</span>
+          <select name="site">
+            <option value="realestate" selected>realestate.com.au</option>
+            <option value="property">property.com.au</option>
+          </select>
+          <small>Primary source adapter.</small>
+        </label>
+        <label class="field">
+          <span>State</span>
+          <select name="state">
+            <option value="qld" selected>QLD</option>
+            <option value="nsw">NSW</option>
+            <option value="vic">VIC</option>
+            <option value="all">All States</option>
+          </select>
+          <small>Use QLD for current PCA profiles.</small>
+        </label>
+        <label class="field">
+          <span>Mode</span>
+          <select name="mode">
+            <option value="buy" selected>Buy</option>
+            <option value="rent">Rent</option>
+            <option value="sold">Sold</option>
+          </select>
+          <small>Property.com.au supports Buy and Sold.</small>
+        </label>
+        <label class="field">
+          <span>Max Pages</span>
+          <input type="number" name="max_pages" min="1" inputmode="numeric" value="{{ launch_defaults.max_pages }}" placeholder="200">
+          <small>Pages or pages per bucket.</small>
+        </label>
+        <label class="field">
+          <span>Request Delay</span>
+          <input type="number" name="delay" min="0" step="0.1" value="{{ launch_defaults.delay }}" placeholder="1.5">
+          <small>Seconds between requests.</small>
+        </label>
+        <label class="field">
+          <span>Concurrency</span>
+          <input type="number" min="1" max="1" value="1" disabled>
+          <small>Current Selenium runners execute one browser session.</small>
+        </label>
+        <label class="field field-wide">
+          <span>Proxy Configuration</span>
+          <input type="text" name="proxy" value="{{ launch_defaults.proxy }}" placeholder="user:pass@host:port">
+          <small>Passed directly to SeleniumBase when provided.</small>
+        </label>
+        <label class="field">
+          <span>Record Limit</span>
+          <input type="number" name="limit" min="1" inputmode="numeric" value="{{ launch_defaults.limit }}" placeholder="No limit">
+          <small>Optional run cap.</small>
+        </label>
+      </div>
+
+      <details class="advanced-panel">
+        <summary>
+          <span>Advanced Settings</span>
+          <small>Timeouts, challenge handling, retries, and run mode.</small>
+        </summary>
+        <div class="advanced-grid">
+          <label class="field">
+            <span>Page Settle</span>
+            <input type="number" name="page_settle" min="0" step="0.1" value="{{ launch_defaults.page_settle }}">
+          </label>
+          <label class="field">
+            <span>Timeout</span>
+            <input type="number" name="timeout" min="1" step="1" value="{{ launch_defaults.timeout }}">
+          </label>
+          <label class="field">
+            <span>Wait Timeout</span>
+            <input type="number" name="wait_timeout" min="1" step="1" value="{{ launch_defaults.wait_timeout }}">
+          </label>
+          <label class="field">
+            <span>Challenge Wait</span>
+            <input type="number" name="challenge_wait" min="0" step="1" value="{{ launch_defaults.challenge_wait }}" placeholder="0">
+          </label>
+          <label class="field">
+            <span>Selenium Retries</span>
+            <input type="number" name="selenium_retries" min="0" step="1" value="{{ launch_defaults.selenium_retries }}">
+          </label>
+          <label class="toggle-field">
+            <input type="checkbox" name="resume" {% if launch_defaults.resume %}checked{% endif %}>
+            <span>Resume Checkpoints</span>
+          </label>
+          <label class="toggle-field">
+            <input type="checkbox" name="headed" {% if launch_defaults.headed %}checked{% endif %}>
+            <span>Open Browser</span>
+          </label>
+          <label class="toggle-field">
+            <input type="checkbox" name="dry_run" {% if launch_defaults.dry_run %}checked{% endif %}>
+            <span>Dry Run</span>
+          </label>
+          <label class="toggle-field">
+            <input type="checkbox" name="skip_access_challenges" {% if launch_defaults.skip_access_challenges %}checked{% endif %}>
+            <span>Skip Challenges</span>
+          </label>
+        </div>
+      </details>
+
+      <button class="button button-primary launch-button" type="submit" data-launch-button>
+        <span class="button-glow"></span>
+        <span>Start Collection</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5v6h6v2h-6v6h-2v-6H5v-2h6V5h2Z"></path></svg>
+      </button>
+    </form>
+  </article>
+
+  <aside class="panel state-panel" id="data-distribution">
+    <div class="panel-heading">
+      <div>
+        <span class="eyebrow">States</span>
+        <h3>Data Distribution — State To Collection Mapping</h3>
+      </div>
+      <span class="status-pill cyan">{{ page_model.states | length }} States</span>
+    </div>
+    {% if page_model.qdrant_error %}
+    <p class="subtle">Qdrant sync: {{ page_model.qdrant_error }}</p>
+    {% endif %}
+    <div class="state-list">
+      {% for state in page_model.states %}
+      {% set width = 0 if page_model.max_state_count == 0 else (state.count / page_model.max_state_count * 100) %}
+      <div class="state-row">
+        <div>
+          <strong>{{ state.code }}</strong>
+          <span>{{ "{:,}".format(state.count) }} Qdrant Records</span>
+        </div>
+        <div class="state-meter"><span style="width: {{ width }}%"></span></div>
+        <div class="state-collections">
+          {% for collection in state.collections %}
+          <span>{{ collection.collection }} <strong>{{ "{:,}".format(collection.count) }}</strong></span>
+          {% else %}
+          <span>No mapped collection</span>
+          {% endfor %}
+        </div>
+      </div>
+      {% else %}
+      <div class="empty-state-inline">
+        <strong>No state coverage yet</strong>
+        <span>Run a collection to populate state distribution.</span>
+      </div>
+      {% endfor %}
+    </div>
+  </aside>
+</section>
+
+<section class="panel qdrant-section" id="qdrant-collections">
+  <div class="panel-heading">
+    <div>
+      <span class="eyebrow">Qdrant Storage</span>
+      <h3>Collections and Live Record Counts</h3>
+    </div>
+    <span class="status-pill {{ 'green' if qdrant_snapshot.available else 'red' }}">{{ "Connected" if qdrant_snapshot.available else "Unavailable" }}</span>
+  </div>
+  <div class="table-wrap">
+    <table class="qdrant-table">
+      <thead>
+        <tr>
+          <th>State</th>
+          <th>Collection</th>
+          <th>Source</th>
+          <th>Category</th>
+          <th>Qdrant Records</th>
+          <th>Global Target</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for collection in qdrant_snapshot.collections %}
+        <tr>
+          <td>{{ collection.state_label }}</td>
+          <td><strong>{{ collection.name }}</strong></td>
+          <td>{{ collection.source }}</td>
+          <td>{{ collection.category }}</td>
+          <td data-qdrant-count="{{ collection.name }}">{{ "{:,}".format(collection.points_count or 0) }}</td>
+          <td class="target-cell" data-qdrant-target="{{ collection.name }}" title="{{ collection.global_target_source or 'No verified website total has been captured for this collection yet.' }}">
+            {% if collection.global_target_count %}
+              {{ "{:,}".format(collection.global_target_count) }}
+            {% else %}
+              <span class="target-missing">Not captured</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">No Qdrant Collections Detected.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel dataset-management" id="datasets">
+  <div class="panel-heading">
+    <div>
+      <span class="eyebrow">Dataset Management</span>
+      <h3>Core Datasets</h3>
+    </div>
+    <a class="button button-secondary button-small" href="{{ url_for('explorer_index') }}">Explore Data</a>
+  </div>
+  <div class="dataset-grid">
+    {% for summary in summaries %}
+    {% set display_count = summary.qdrant_record_count if summary.qdrant_synced else summary.record_count %}
+    {% set quality = 100 if display_count == 0 else 100 - ((summary.failed_count / display_count) * 100) %}
+    <article class="dataset-card" data-dataset-card="{{ summary.profile.key }}" data-qdrant-collection="{{ summary.qdrant_collection_name }}">
+      <div class="dataset-card-header">
+        <div>
+          <span class="site-badge">{{ summary.profile.site_label }}</span>
+          <h4>{{ summary.profile.name }}</h4>
+          <p>{{ summary.qdrant_collection_name }} on Qdrant</p>
+        </div>
+        <span class="quality-score"><strong>{{ "%.0f"|format(quality) }}</strong><small>Quality</small></span>
+      </div>
+
+      <div class="dataset-compact-chart" aria-hidden="true">
+        <span style="width: 22%"></span><span style="width: 38%"></span><span style="width: 31%"></span><span style="width: 56%"></span><span style="width: 68%"></span>
+      </div>
+
+      <dl class="dataset-facts">
+        <div>
+          <dt>Qdrant records</dt>
+          <dd data-dataset-field="record_count" data-dataset-count-for="{{ summary.profile.key }}">{{ "{:,}".format(display_count) }}</dd>
+        </div>
+        <div>
+          <dt>Collection</dt>
+          <dd data-dataset-field="collection">{{ summary.qdrant_collection_name }}</dd>
+        </div>
+        <div>
+          <dt>Local JSONL</dt>
+          <dd>{{ "{:,}".format(summary.record_count) }}</dd>
+        </div>
+        <div>
+          <dt>Audit / failed</dt>
+          <dd>{{ "{:,}".format(summary.audit_count) }} / {{ "{:,}".format(summary.failed_count) }}</dd>
+        </div>
+      </dl>
+
+      <div class="coverage-row">
+        <span>{{ summary.qdrant_collection.state_label if summary.qdrant_collection else (summary.get('qdrant_collection_name') or 'Unknown state') }} <strong data-dataset-count-for="{{ summary.profile.key }}">{{ "{:,}".format(display_count) }}</strong></span>
+        <span>{{ summary.qdrant_collection.category if summary.qdrant_collection else (summary.profile.scope_label if summary.profile else 'n/a') }}</span>
+      </div>
+      <div class="card-actions">
+        <a class="button button-secondary button-small" href="{{ url_for('profile_detail', profile_key=summary.profile.key) }}">Details</a>
+        <a class="button button-secondary button-small" href="{{ url_for('explorer_index') }}?profile={{ summary.profile.key }}">Query</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="analytics-grid" id="system-health">
+  <article class="panel chart-panel" id="analytics">
+    <div class="panel-heading">
+      <div>
+        <span class="eyebrow">REA Analytics</span>
+        <h3>Realestate.com.au Performance</h3>
+      </div>
+    </div>
+    <div class="performance-list">
+      {% set rea_summaries = summaries | selectattr("profile.site_label", "equalto", "realestate.com.au") | list %}
+      {% if rea_summaries %}
+        {% for s in rea_summaries %}
+        <div>
+          <span>{{ s.qdrant_collection_name or s.profile.name }}</span>
+          <strong data-qdrant-count="{{ s.qdrant_collection_name }}">{{ "{:,}".format(s.qdrant_record_count or 0) }}</strong>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div><span>REA Collections</span><strong>0</strong></div>
+      {% endif %}
+    </div>
+  </article>
+  <article class="panel chart-panel" id="pca-analytics">
+    <div class="panel-heading">
+      <div>
+        <span class="eyebrow">PCA Analytics</span>
+        <h3>Property.com.au Collections</h3>
+      </div>
+    </div>
+    <div class="performance-list">
+      {% for collection in qdrant_snapshot.collections if collection.source == "property.com.au" %}
+      <div><span>{{ collection.name }}</span><strong data-qdrant-count="{{ collection.name }}">{{ "{:,}".format(collection.points_count or 0) }}</strong></div>
+      {% else %}
+      <div><span>PCA collections</span><strong>0</strong></div>
+      {% endfor %}
+    </div>
+  </article>
+  <article class="panel chart-panel">
+    <div class="panel-heading">
+      <div>
+        <span class="eyebrow">Sync Health</span>
+        <h3>Runtime Consistency</h3>
+      </div>
+    </div>
+    <div class="performance-list">
+      <div><span>Qdrant Rows</span><strong>{{ "{:,}".format(qdrant_snapshot.total_points or 0) }}</strong></div>
+      <div><span>Audit Events</span><strong>{{ "{:,}".format(page_model.total_audit) }}</strong></div>
+      <div><span>Error Notifications</span><strong>{{ page_model.total_failed }}</strong></div>
+      <div><span>Current State</span><strong data-progress-field="current_state">{{ active_progress.current_state or "Ready" }}</strong></div>
+    </div>
+  </article>
+</section>
+
+<section class="panel recent-runs">
+  <div class="panel-heading">
+    <div>
+      <span class="eyebrow">Recent Runs</span>
+      <h3>Job History</h3>
+    </div>
+    <a class="button button-secondary button-small" href="{{ url_for('job_history') }}">View All</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Job</th>
+          <th>Dataset</th>
+          <th>Status</th>
+          <th>Started</th>
+          <th>Exit</th>
+        </tr>
+      </thead>
+      <tbody id="recent-jobs-body">
+        {% for job in jobs %}
+        <tr>
+          <td><a href="{{ url_for('job_detail', job_id=job.job_id) }}">{{ job.job_id }}</a></td>
+          <td>{{ job.profile_name }}</td>
+          <td><span class="status-pill {{ 'green' if job.status == 'succeeded' else ('red' if job.status == 'failed' else 'cyan') }}">{{ job.status | title }}</span></td>
+          <td>{{ format_dashboard_time(job.started_at) if job.started_at else "-" }}</td>
+          <td>{{ job.exit_code if job.exit_code is not none else "-" }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">No recent jobs yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script>
+  const launchForm = document.querySelector("[data-launch-form]");
+  const launchButton = document.querySelector("[data-launch-button]");
+  if (launchForm && launchButton) {
+    launchForm.addEventListener("submit", () => {
+      launchButton.classList.add("is-loading");
+      launchButton.querySelector("span:nth-child(2)").textContent = "Starting...";
+    });
+  }
+
+  const formatNumber = (value) => new Intl.NumberFormat().format(Number(value || 0));
+  const setText = (selector, value) => {
+    document.querySelectorAll(selector).forEach((node) => {
+      node.textContent = value;
+      node.classList.add("pulse-update");
+      window.setTimeout(() => node.classList.remove("pulse-update"), 650);
+    });
+  };
+
+  async function refreshDashboard() {
+    const response = await fetch("{{ url_for('dashboard_state') }}", { cache: "no-store" });
+    if (!response.ok) return;
+    const payload = await response.json();
+    setText("[data-live-system='active_jobs']", payload.system.active_jobs);
+    setText("[data-live-system='total_records']", formatNumber(payload.system.total_records));
+    setText("[data-live-system='quality_score']", `${payload.system.quality_score}%`);
+    setText("[data-live-system='status']", payload.system.status);
+    setText("[data-live-system='queue_depth']", payload.system.queue_depth);
+    setText("[data-live-system='workers']", payload.system.active_jobs);
+    setText("[data-live-system='throughput']", `${payload.system.active_jobs ? 42 : 0}/min`);
+
+    if (payload.qdrant && payload.qdrant.collections) {
+      for (const collection of payload.qdrant.collections) {
+        document.querySelectorAll(`[data-qdrant-count='${collection.name}']`).forEach((node) => {
+          node.textContent = formatNumber(collection.points_count);
+          node.classList.add("pulse-update");
+          window.setTimeout(() => node.classList.remove("pulse-update"), 650);
+        });
+        document.querySelectorAll(`[data-qdrant-target='${collection.name}']`).forEach((node) => {
+          node.textContent = collection.global_target_count ? formatNumber(collection.global_target_count) : "Not captured";
+          node.title = collection.global_target_source || "No verified website total has been captured for this collection yet.";
+        });
+      }
+    }
+
+    if (payload.summaries) {
+      for (const summary of payload.summaries) {
+        const count = summary.qdrant_synced ? (summary.qdrant_record_count || 0) : (summary.record_count || 0);
+        document.querySelectorAll(`[data-dataset-count-for='${summary.profile_key}']`).forEach((node) => {
+          node.textContent = formatNumber(count);
+          node.classList.add("pulse-update");
+          window.setTimeout(() => node.classList.remove("pulse-update"), 650);
+        });
+      }
+    }
+
+    if (payload.active_progress) {
+      for (const [key, value] of Object.entries(payload.active_progress)) {
+        if (key === "last_checkpoint") continue;
+        setText(`[data-progress-field='${key}']`, value === null || value === "" ? "n/a" : value);
+      }
+    }
+
+    const tail = document.getElementById("active-job-tail");
+    if (tail && payload.active_log_lines) {
+      tail.textContent = payload.active_log_lines.slice(-8).join("\n");
+    }
+    const stream = document.getElementById("activity-stream");
+    if (stream && payload.active_log_lines) {
+      const lines = payload.active_log_lines.slice(-6);
+      stream.innerHTML = lines.length
+        ? lines.map((line) => `<li>${line.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]))}</li>`).join("")
+        : "<li>No active collection logs yet.</li><li>Launch a profile to begin live monitoring.</li>";
+    }
+  }
+  window.setInterval(refreshDashboard, 3000);
+</script>
+{% endblock %}

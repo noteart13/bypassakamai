@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero compact">
+  <div>
+    <p class="eyebrow">Job Detail</p>
+    <h2>{{ job.job_id }}</h2>
+    <p class="subtle" data-job-status="{{ job.job_id }}">{{ job.profile_name }} | {{ job.status }}</p>
+    <p class="subtle">This page auto-refreshes the current status and recent log output every 3 seconds.</p>
+  </div>
+</section>
+
+<section class="panel">
+  <dl class="stats">
+    <div><dt>Started</dt><dd>{{ job.started_at or "-" }}</dd></div>
+    <div><dt>Finished</dt><dd>{{ job.finished_at or "-" }}</dd></div>
+    <div><dt>Exit Code</dt><dd>{{ job.exit_code if job.exit_code is not none else "-" }}</dd></div>
+    <div><dt>Log</dt><dd>{{ job.log_path }}</dd></div>
+  </dl>
+  <h3>Structured Progress</h3>
+  <dl class="stats">
+    <div><dt>Current state</dt><dd data-job-progress="current_state">{{ progress.current_state or "n/a" }}</dd></div>
+    <div><dt>Current suburb/postcode</dt><dd data-job-progress="current_suburb_postcode">{{ progress.current_suburb_postcode or "n/a" }}</dd></div>
+    <div><dt>Current page</dt><dd data-job-progress="current_page">{{ progress.current_page or "n/a" }}</dd></div>
+    <div><dt>Total saved</dt><dd data-job-progress="total_saved">{{ progress.total_saved }}</dd></div>
+    <div><dt>Failed count</dt><dd data-job-progress="failed_count">{{ progress.failed_count }}</dd></div>
+    <div><dt>Latest log line</dt><dd data-job-progress="latest_log_line">{{ progress.latest_log_line or "n/a" }}</dd></div>
+  </dl>
+  <h3>Last Checkpoint</h3>
+  {% if progress.last_checkpoint %}
+  <pre id="job-progress-checkpoint">{{ progress.last_checkpoint | tojson(indent=2) }}</pre>
+  {% else %}
+  <pre id="job-progress-checkpoint">No checkpoint yet.</pre>
+  {% endif %}
+  <h3>Command</h3>
+  <pre>{{ job.command | join(' ') }}</pre>
+  <h3>Params</h3>
+  <pre>{{ job.params | tojson(indent=2) }}</pre>
+  <h3>Recent Log</h3>
+  <pre class="log-tail" id="job-detail-tail">{% for line in log_lines %}{{ line }}
+{% endfor %}</pre>
+</section>
+<script>
+  const statusNode = document.querySelector("[data-job-status='{{ job.job_id }}']");
+  const tailNode = document.getElementById("job-detail-tail");
+  const progressCheckpoint = document.getElementById("job-progress-checkpoint");
+  const progressNodes = {
+    current_state: document.querySelector("[data-job-progress='current_state']"),
+    current_suburb_postcode: document.querySelector("[data-job-progress='current_suburb_postcode']"),
+    current_page: document.querySelector("[data-job-progress='current_page']"),
+    total_saved: document.querySelector("[data-job-progress='total_saved']"),
+    failed_count: document.querySelector("[data-job-progress='failed_count']"),
+    latest_log_line: document.querySelector("[data-job-progress='latest_log_line']"),
+  };
+  if (statusNode && tailNode) {
+    const updateJobDetail = async () => {
+      const [statusResponse, tailResponse, progressResponse] = await Promise.all([
+        fetch("{{ url_for('job_status', job_id=job.job_id) }}", { cache: "no-store" }),
+        fetch("{{ url_for('job_tail', job_id=job.job_id) }}", { cache: "no-store" }),
+        fetch("{{ url_for('job_progress', job_id=job.job_id) }}", { cache: "no-store" }),
+      ]);
+      if (statusResponse.ok) {
+        const payload = await statusResponse.json();
+        statusNode.textContent = "{{ job.profile_name }} | " + payload.status;
+      }
+      if (tailResponse.ok) {
+        const tailPayload = await tailResponse.json();
+        tailNode.textContent = tailPayload.lines.join("\n");
+      }
+      if (progressResponse.ok) {
+        const progressPayload = await progressResponse.json();
+        for (const [key, node] of Object.entries(progressNodes)) {
+          if (!node) continue;
+          const value = progressPayload[key];
+          node.textContent = value === null || value === "" ? "n/a" : String(value);
+        }
+        if (progressCheckpoint) {
+          progressCheckpoint.textContent = progressPayload.last_checkpoint
+            ? JSON.stringify(progressPayload.last_checkpoint, null, 2)
+            : "No checkpoint yet.";
+        }
+      }
+    };
+    setInterval(updateJobDetail, 3000);
+  }
+</script>
+{% endblock %}

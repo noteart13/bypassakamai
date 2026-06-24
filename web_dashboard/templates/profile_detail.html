@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero compact">
+  <div>
+    <p class="eyebrow">Dataset Detail</p>
+    <h2>{{ profile.name }}</h2>
+    <p class="subtle">{{ profile.description }}. This page exposes the advanced configuration and preview for this dataset.</p>
+  </div>
+  <a class="button secondary" href="{{ url_for('explorer_index', profile=profile.key) }}">Open in Explorer</a>
+</section>
+
+{% if active_job %}
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <p class="eyebrow">Live Progress</p>
+      <h3>Where to watch the running job</h3>
+      <p class="subtle" data-job-status="{{ active_job.job_id }}">{{ active_job.profile_name }} | {{ active_job.status }}</p>
+      <p class="subtle">After you click Run, progress is visible here, on the main dashboard, and on the dedicated job page.</p>
+    </div>
+    <div class="panel-actions">
+      <a class="button secondary" href="{{ url_for('job_detail', job_id=active_job.job_id) }}">Open Live Job Page</a>
+      <a class="button secondary" href="{{ url_for('dashboard') }}">Back to Dashboard</a>
+    </div>
+  </div>
+  <dl class="stats" id="profile-progress-stats">
+    <div><dt>Current state</dt><dd data-profile-progress="current_state">{{ active_progress.current_state or "n/a" }}</dd></div>
+    <div><dt>Current suburb/postcode</dt><dd data-profile-progress="current_suburb_postcode">{{ active_progress.current_suburb_postcode or "n/a" }}</dd></div>
+    <div><dt>Current page</dt><dd data-profile-progress="current_page">{{ active_progress.current_page or "n/a" }}</dd></div>
+    <div><dt>Total saved</dt><dd data-profile-progress="total_saved">{{ active_progress.total_saved }}</dd></div>
+    <div><dt>Failed count</dt><dd data-profile-progress="failed_count">{{ active_progress.failed_count }}</dd></div>
+    <div><dt>Latest log line</dt><dd data-profile-progress="latest_log_line">{{ active_progress.latest_log_line or "n/a" }}</dd></div>
+  </dl>
+  <div class="dataset-block">
+    <strong>Last checkpoint</strong>
+    {% if active_progress.last_checkpoint %}
+    <pre id="profile-progress-checkpoint">{{ active_progress.last_checkpoint | tojson(indent=2) }}</pre>
+    {% else %}
+    <pre id="profile-progress-checkpoint">No checkpoint yet.</pre>
+    {% endif %}
+  </div>
+  <pre class="log-tail" id="profile-active-job-tail"></pre>
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <p class="eyebrow">Dataset Scope</p>
+      <h3>What this dataset is meant to collect</h3>
+    </div>
+  </div>
+  <dl class="stats">
+    <div><dt>Site</dt><dd>{{ dataset_detail.profile.site_label }}</dd></div>
+    <div><dt>Scope</dt><dd>{{ dataset_detail.profile.scope_label }}</dd></div>
+    <div><dt>Total records</dt><dd>{{ dataset_detail.record_stats.record_count }}</dd></div>
+    <div><dt>Audit events</dt><dd>{{ dataset_detail.audit_count }}</dd></div>
+    <div><dt>Failed rows</dt><dd>{{ dataset_detail.failed_count }}</dd></div>
+    <div><dt>Overflow rows</dt><dd>{{ dataset_detail.overflow_count }}</dd></div>
+    <div><dt>HTML files</dt><dd>{{ dataset_detail.html_file_count }}</dd></div>
+    <div><dt>Latest collected</dt><dd>{{ dataset_detail.record_stats.latest_record_at or "n/a" }}</dd></div>
+  </dl>
+  <div class="dataset-two-col">
+    <div class="dataset-block">
+      <strong>Coverage summary</strong>
+      <p class="subtle">Top states:
+        {% if dataset_detail.record_stats.top_states %}
+          {% for name, count in dataset_detail.record_stats.top_states %}
+            <span class="pill">{{ name }} ({{ count }})</span>
+          {% endfor %}
+        {% else %}
+          none
+        {% endif %}
+      </p>
+      <p class="subtle">Top modes/status:
+        {% if dataset_detail.record_stats.top_modes %}
+          {% for name, count in dataset_detail.record_stats.top_modes %}
+            <span class="pill">{{ name }} ({{ count }})</span>
+          {% endfor %}
+        {% else %}
+          none
+        {% endif %}
+      </p>
+      <p class="subtle">Top suburbs:
+        {% if dataset_detail.record_stats.top_suburbs %}
+          {% for name, count in dataset_detail.record_stats.top_suburbs %}
+            <span class="pill">{{ name }} ({{ count }})</span>
+          {% endfor %}
+        {% else %}
+          none
+        {% endif %}
+      </p>
+      <p class="subtle">Top postcodes:
+        {% if dataset_detail.record_stats.top_postcodes %}
+          {% for name, count in dataset_detail.record_stats.top_postcodes %}
+            <span class="pill">{{ name }} ({{ count }})</span>
+          {% endfor %}
+        {% else %}
+          none
+        {% endif %}
+      </p>
+    </div>
+    <div class="dataset-block">
+      <strong>Tracked files</strong>
+      <pre>{{ dataset_detail.files | tojson(indent=2) }}</pre>
+    </div>
+  </div>
+  <div class="dataset-block">
+    <strong>Current checkpoint</strong>
+    {% if dataset_detail.checkpoint %}
+    <pre>{{ dataset_detail.checkpoint | tojson(indent=2) }}</pre>
+    {% else %}
+    <p class="subtle">No checkpoint file yet.</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="panel split">
+  <div>
+    <h3>Advanced Configuration</h3>
+    <p class="subtle">Clicking the button below starts the crawler and redirects you to the live job page automatically.</p>
+    <form method="post" action="{{ url_for('run_profile', profile_key=profile.key) }}" class="run-form">
+      {% for field in profile.editable_fields %}
+      <label>
+        <span>{{ field.replace('_', ' ') }}</span>
+        {% if field in ['resume', 'dry_run', 'headed', 'best_effort', 'include_non_delivery_areas', 'skip_access_challenges', 'continue_on_fetch_errors', 'keep_going'] %}
+        <input type="checkbox" name="{{ field }}" {% if profile.command_defaults.get(field) %}checked{% endif %}>
+        {% else %}
+        <input type="text" name="{{ field }}" value="{% set value = filters.get(field, profile.command_defaults.get(field, '')) %}{% if value is iterable and value is not string %}{{ value | join(', ') }}{% else %}{{ value }}{% endif %}">
+        {% endif %}
+      </label>
+      {% endfor %}
+      <button class="button" type="submit">Run This Dataset and Open Live Progress</button>
+    </form>
+  </div>
+  <div>
+    <h3>Record Preview</h3>
+    <form method="get" class="filter-bar">
+      <input type="text" name="q" value="{{ filters.get('q', '') }}" placeholder="Search address, URL, listing key">
+      <input type="text" name="state" value="{{ filters.get('state', '') }}" placeholder="state slug">
+      <input type="text" name="mode" value="{{ filters.get('mode', '') }}" placeholder="mode/status">
+      <input type="text" name="suburb" value="{{ filters.get('suburb', '') }}" placeholder="suburb">
+      <input type="text" name="postcode" value="{{ filters.get('postcode', '') }}" placeholder="postcode">
+      <button class="button secondary" type="submit">Filter</button>
+    </form>
+    <div class="record-list">
+      {% for record in records[:20] %}
+      <article class="record-card">
+        <strong>{{ record.address or record.url }}</strong>
+        <p class="subtle">{{ record.url }}</p>
+        <p>{{ record.state_slug or record.state_code }} | {{ record.status or record.mode or record.listing_type }}</p>
+        <div class="record-links">
+          {% if record.url %}<a href="{{ record.url }}" target="_blank" rel="noreferrer">Source URL</a>{% endif %}
+          {% if record.rea_url %}<a href="{{ record.rea_url }}" target="_blank" rel="noreferrer">REA URL</a>{% endif %}
+          {% if record._html_path %}<a href="{{ url_for('open_file') }}?path={{ record._html_path }}" target="_blank" rel="noreferrer">HTML File</a>{% endif %}
+        </div>
+      </article>
+      {% else %}
+      <p class="subtle">No records matched this filter yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% if active_job %}
+<script>
+  const profileStatus = document.querySelector("[data-job-status='{{ active_job.job_id }}']");
+  const profileTail = document.getElementById("profile-active-job-tail");
+  const profileCheckpoint = document.getElementById("profile-progress-checkpoint");
+  const profileFields = {
+    current_state: document.querySelector("[data-profile-progress='current_state']"),
+    current_suburb_postcode: document.querySelector("[data-profile-progress='current_suburb_postcode']"),
+    current_page: document.querySelector("[data-profile-progress='current_page']"),
+    total_saved: document.querySelector("[data-profile-progress='total_saved']"),
+    failed_count: document.querySelector("[data-profile-progress='failed_count']"),
+    latest_log_line: document.querySelector("[data-profile-progress='latest_log_line']"),
+  };
+  if (profileStatus && profileTail) {
+    const updateProfileJob = async () => {
+      const [statusResponse, tailResponse, progressResponse] = await Promise.all([
+        fetch("{{ url_for('job_status', job_id=active_job.job_id) }}", { cache: "no-store" }),
+        fetch("{{ url_for('job_tail', job_id=active_job.job_id) }}", { cache: "no-store" }),
+        fetch("{{ url_for('job_progress', job_id=active_job.job_id) }}", { cache: "no-store" }),
+      ]);
+      if (statusResponse.ok) {
+        const statusPayload = await statusResponse.json();
+        profileStatus.textContent = "{{ active_job.profile_name }} | " + statusPayload.status;
+      }
+      if (tailResponse.ok) {
+        const tailPayload = await tailResponse.json();
+        profileTail.textContent = tailPayload.lines.join("\n");
+      }
+      if (progressResponse.ok) {
+        const progressPayload = await progressResponse.json();
+        for (const [key, node] of Object.entries(profileFields)) {
+          if (!node) continue;
+          const value = progressPayload[key];
+          node.textContent = value === null || value === "" ? "n/a" : String(value);
+        }
+        if (profileCheckpoint) {
+          profileCheckpoint.textContent = progressPayload.last_checkpoint
+            ? JSON.stringify(progressPayload.last_checkpoint, null, 2)
+            : "No checkpoint yet.";
+        }
+      }
+    };
+    updateProfileJob();
+    setInterval(updateProfileJob, 3000);
+  }
+</script>
+{% endif %}
+{% endblock %}
